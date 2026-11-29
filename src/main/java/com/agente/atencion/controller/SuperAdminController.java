@@ -4,6 +4,7 @@ import com.agente.atencion.dto.GenerarCodigosRequest;
 import com.agente.atencion.dto.TenantResumen;
 import com.agente.atencion.entity.Barbero;
 import com.agente.atencion.entity.CodigoInvitacion;
+import com.agente.atencion.entity.HorarioBarbero;
 import com.agente.atencion.entity.PlanPrecio;
 import com.agente.atencion.entity.Tenant;
 import com.agente.atencion.entity.TipoCodigo;
@@ -11,10 +12,14 @@ import com.agente.atencion.repository.*;
 import jakarta.validation.Valid;
 import com.agente.atencion.security.AuthCacheService;
 import com.agente.atencion.service.CloudinaryService;
+import com.agente.atencion.service.DemoResetService;
 import com.agente.atencion.service.SuscripcionService;
 import com.agente.atencion.service.TenantConfigService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -35,6 +40,12 @@ public class SuperAdminController {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.agente.atencion.service.DemoCredencialService demoCredenciales;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private DemoResetService demoResetService;
+
+    @Value("${app.demo.reset-token:}")
+    private String demoResetToken;
 
     private final TenantRepository tenantRepo;
     private final UsuarioRepository usuarioRepo;
@@ -294,6 +305,147 @@ public class SuperAdminController {
             .orElse(ResponseEntity.notFound().build());
     }
 
+    // ── Gestión de barberos de la demo (solo superadmin) ──────────────────────
+
+    @GetMapping("/tenants/barberia-demo/barberos")
+    public List<Map<String, Object>> getDemoBarberos() {
+        return barberoRepo.findByTenantId(DEMO_SLUG).stream().map(b -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", b.getId());
+            m.put("nombre", b.getNombre());
+            m.put("especialidad", b.getEspecialidad());
+            m.put("foto", b.getFoto());
+            m.put("activo", b.getActivo());
+            m.put("horarios", horarioRepo.findByBarberoId(b.getId()));
+            return m;
+        }).toList();
+    }
+
+    @PostMapping("/tenants/barberia-demo/barberos")
+    @Transactional
+    public ResponseEntity<?> crearDemoBarbero(@RequestBody Map<String, Object> body) {
+        String nombre = (String) body.get("nombre");
+        if (nombre == null || nombre.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "nombre es obligatorio"));
+        Barbero b = new Barbero();
+        b.setTenantId(DEMO_SLUG);
+        b.setNombre(nombre.trim());
+        b.setEspecialidad((String) body.get("especialidad"));
+        if (body.containsKey("imagenUrl")) {
+            String foto = (String) body.get("imagenUrl");
+            b.setFoto(foto != null && !foto.isBlank() ? foto : null);
+        }
+        b.setActivo(true);
+        barberoRepo.save(b);
+        // Horario estándar demo: Mar–Sab 9–20, Dom 10–15
+        for (int dia : new int[]{2, 3, 4, 5, 6}) horarioRepo.save(h(b.getId(), dia, "09:00", "20:00"));
+        horarioRepo.save(h(b.getId(), 7, "10:00", "15:00"));
+        return ResponseEntity.ok(Map.of("id", b.getId(), "nombre", b.getNombre()));
+    }
+
+    @PutMapping("/tenants/barberia-demo/barberos/{id}")
+    public ResponseEntity<?> actualizarDemoBarbero(@PathVariable Long id,
+                                                     @RequestBody Map<String, Object> body) {
+        return barberoRepo.findById(id)
+            .filter(b -> DEMO_SLUG.equals(b.getTenantId()))
+            .map(b -> {
+                if (body.containsKey("nombre")) b.setNombre(((String) body.get("nombre")).trim());
+                if (body.containsKey("especialidad")) b.setEspecialidad((String) body.get("especialidad"));
+                if (body.containsKey("foto")) b.setFoto((String) body.get("foto"));
+                if (body.containsKey("activo")) b.setActivo((Boolean) body.get("activo"));
+                return ResponseEntity.ok(barberoRepo.save(b));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/tenants/barberia-demo/barberos/{id}")
+    @Transactional
+    public ResponseEntity<?> eliminarDemoBarbero(@PathVariable Long id) {
+        if (barberoRepo.findById(id).filter(b -> DEMO_SLUG.equals(b.getTenantId())).isEmpty())
+            return ResponseEntity.notFound().build();
+        turnoRepo.deleteByBarberoId(id);
+        bloqueoRepo.deleteByBarberoId(id);
+        horarioRepo.deleteByBarberoIdIn(List.of(id));
+        barberoRepo.deleteById(id);
+        return ResponseEntity.ok(Map.of("eliminado", id));
+    }
+
+    private HorarioBarbero h(Long barberoId, int dia, String ini, String fin) {
+        HorarioBarbero h = new HorarioBarbero();
+        h.setBarberoId(barberoId);
+        h.setDiaSemana(dia);
+        h.setHoraInicio(ini);
+        h.setHoraFin(fin);
+        return h;
+    }
+
+    @PutMapping("/tenants/barberia-demo/barberos/{id}/horarios/{dia}")
+    @Transactional
+    public ResponseEntity<?> guardarHorarioDemoBarbero(
+            @PathVariable Long id,
+            @PathVariable int dia,
+            @RequestBody Map<String, String> body) {
+        if (barberoRepo.findById(id).filter(b -> DEMO_SLUG.equals(b.getTenantId())).isEmpty())
+            return ResponseEntity.notFound().build();
+        String inicio = body.get("horaInicio");
+        String fin = body.get("horaFin");
+        if (inicio == null || fin == null)
+            return ResponseEntity.badRequest().body(Map.of("error", "horaInicio y horaFin son requeridos"));
+        HorarioBarbero horario = horarioRepo.findByBarberoIdAndDiaSemana(id, dia)
+            .orElseGet(() -> { HorarioBarbero nh = new HorarioBarbero(); nh.setBarberoId(id); nh.setDiaSemana(dia); return nh; });
+        horario.setHoraInicio(inicio);
+        horario.setHoraFin(fin);
+        return ResponseEntity.ok(horarioRepo.save(horario));
+    }
+
+    @DeleteMapping("/tenants/barberia-demo/barberos/{id}/horarios/{dia}")
+    @Transactional
+    public ResponseEntity<?> eliminarHorarioDemoBarbero(
+            @PathVariable Long id,
+            @PathVariable int dia) {
+        if (barberoRepo.findById(id).filter(b -> DEMO_SLUG.equals(b.getTenantId())).isEmpty())
+            return ResponseEntity.notFound().build();
+        horarioRepo.deleteByBarberoIdAndDiaSemana(id, dia);
+        return ResponseEntity.ok(Map.of("eliminado", dia));
+    }
+
+    @PatchMapping("/tenants/barberia-demo/barberos/{id}/reset-password")
+    public ResponseEntity<?> resetPasswordDemoBarbero(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        if (barberoRepo.findById(id).filter(b -> DEMO_SLUG.equals(b.getTenantId())).isEmpty())
+            return ResponseEntity.notFound().build();
+        var usuarioOpt = usuarioRepo.findByBarberoIdAndActivoTrue(id);
+        if (usuarioOpt.isEmpty())
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "El barbero no tiene usuario asociado"));
+        var usuario = usuarioOpt.get();
+        String nuevaPass = body != null ? body.get("password") : null;
+        if (nuevaPass == null || nuevaPass.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "password es obligatorio"));
+        if (nuevaPass.length() < 8)
+            return ResponseEntity.badRequest().body(Map.of("error", "La contraseña debe tener al menos 8 caracteres"));
+        usuario.setPassword(encoder.encode(nuevaPass));
+        usuario.setPasswordChangedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC)
+            .truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+        usuarioRepo.save(usuario);
+        authCache.evict(usuario.getUsername());
+        return ResponseEntity.ok(Map.of("username", usuario.getUsername(), "updated", true));
+    }
+
+    @PostMapping("/tenants/barberia-demo/reset")
+    @Transactional
+    public ResponseEntity<?> resetDemo(
+            @RequestHeader(value = "X-Demo-Reset-Token", required = false) String tokenHeader,
+            Authentication auth) {
+        boolean esSuperAdmin = auth != null && auth.getAuthorities().stream()
+            .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        boolean tieneToken = !demoResetToken.isBlank() && demoResetToken.equals(tokenHeader);
+        if (!esSuperAdmin && !tieneToken)
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "No autorizado"));
+        demoResetService.resetear();
+        return ResponseEntity.ok(Map.of("reset", true, "mensaje", "Demo reseteada correctamente."));
+    }
+
     private String generarPasswordLegible() {
         // 4 letras mayúsculas + 4 dígitos + símbolo, mezcla aleatoria
         String letras = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -310,6 +462,213 @@ public class SuperAdminController {
         StringBuilder result = new StringBuilder();
         for (char c : chars) result.append(c);
         return result.toString();
+    }
+
+    // ── Gestión de servicios de la demo ──────────────────────────────────────
+
+    @GetMapping("/tenants/barberia-demo/servicios")
+    public List<?> getDemoServicios() {
+        return servicioRepo.findByTenantIdAndActivoTrue(DEMO_SLUG);
+    }
+
+    @PostMapping("/tenants/barberia-demo/servicios")
+    public ResponseEntity<?> crearDemoServicio(@RequestBody Map<String, Object> body) {
+        String nombre = (String) body.get("nombre");
+        if (nombre == null || nombre.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "nombre es obligatorio"));
+        com.agente.atencion.entity.Servicio s = new com.agente.atencion.entity.Servicio();
+        s.setTenantId(DEMO_SLUG);
+        s.setNombre(nombre.trim());
+        s.setDescripcion((String) body.get("descripcion"));
+        if (body.get("precio") != null)
+            s.setPrecio(((Number) body.get("precio")).doubleValue());
+        if (body.get("duracionMinutos") != null)
+            s.setDuracionMinutos(((Number) body.get("duracionMinutos")).intValue());
+        s.setEmoji((String) body.getOrDefault("emoji", "✂️"));
+        s.setCategoria((String) body.get("categoria"));
+        s.setImagenUrl((String) body.get("imagenUrl"));
+        s.setImagenUrl2((String) body.get("imagenUrl2"));
+        s.setImagenUrl3((String) body.get("imagenUrl3"));
+        s.setActivo(true);
+        return ResponseEntity.ok(servicioRepo.save(s));
+    }
+
+    @PutMapping("/tenants/barberia-demo/servicios/{id}")
+    public ResponseEntity<?> actualizarDemoServicio(@PathVariable Long id,
+                                                     @RequestBody Map<String, Object> body) {
+        return servicioRepo.findById(id)
+            .filter(s -> DEMO_SLUG.equals(s.getTenantId()))
+            .map(s -> {
+                if (body.containsKey("nombre"))         s.setNombre(((String) body.get("nombre")).trim());
+                if (body.containsKey("descripcion"))    s.setDescripcion((String) body.get("descripcion"));
+                if (body.containsKey("precio"))         s.setPrecio(((Number) body.get("precio")).doubleValue());
+                if (body.containsKey("duracionMinutos")) s.setDuracionMinutos(((Number) body.get("duracionMinutos")).intValue());
+                if (body.containsKey("emoji"))          s.setEmoji((String) body.get("emoji"));
+                if (body.containsKey("categoria"))      s.setCategoria((String) body.get("categoria"));
+                if (body.containsKey("imagenUrl"))      s.setImagenUrl((String) body.get("imagenUrl"));
+                if (body.containsKey("imagenUrl2"))     s.setImagenUrl2((String) body.get("imagenUrl2"));
+                if (body.containsKey("imagenUrl3"))     s.setImagenUrl3((String) body.get("imagenUrl3"));
+                if (body.containsKey("activo"))         s.setActivo((Boolean) body.get("activo"));
+                return ResponseEntity.ok(servicioRepo.save(s));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/tenants/barberia-demo/servicios/{id}")
+    public ResponseEntity<?> eliminarDemoServicio(@PathVariable Long id) {
+        return servicioRepo.findById(id)
+            .filter(s -> DEMO_SLUG.equals(s.getTenantId()))
+            .map(s -> {
+                s.setActivo(false);
+                servicioRepo.save(s);
+                return ResponseEntity.ok(Map.of("eliminado", id));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ── Gestión de galería de la demo ─────────────────────────────────────────
+
+    @GetMapping("/tenants/barberia-demo/galeria")
+    public List<?> getDemoGaleria() {
+        return galeriaRepo.findByTenantIdAndActivoTrue(DEMO_SLUG);
+    }
+
+    @PostMapping("/tenants/barberia-demo/galeria")
+    public ResponseEntity<?> crearDemoGaleria(@RequestBody Map<String, Object> body) {
+        String titulo = (String) body.get("titulo");
+        String imagenUrl = (String) body.get("imagenUrl");
+        if (titulo == null || titulo.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "titulo es obligatorio"));
+        if (imagenUrl == null || imagenUrl.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "imagenUrl es obligatorio"));
+        com.agente.atencion.entity.Galeria g = new com.agente.atencion.entity.Galeria();
+        g.setTenantId(DEMO_SLUG);
+        g.setTitulo(titulo.trim());
+        g.setDescripcion((String) body.get("descripcion"));
+        g.setImagenUrl(imagenUrl);
+        g.setCategoria((String) body.get("categoria"));
+        if (body.get("servicioId") != null)
+            g.setServicioId(((Number) body.get("servicioId")).longValue());
+        g.setActivo(true);
+        return ResponseEntity.ok(galeriaRepo.save(g));
+    }
+
+    @PutMapping("/tenants/barberia-demo/galeria/{id}")
+    public ResponseEntity<?> actualizarDemoGaleria(@PathVariable Long id,
+                                                     @RequestBody Map<String, Object> body) {
+        return galeriaRepo.findById(id)
+            .filter(g -> DEMO_SLUG.equals(g.getTenantId()))
+            .map(g -> {
+                if (body.containsKey("titulo"))       g.setTitulo(((String) body.get("titulo")).trim());
+                if (body.containsKey("descripcion"))  g.setDescripcion((String) body.get("descripcion"));
+                if (body.containsKey("imagenUrl"))    g.setImagenUrl((String) body.get("imagenUrl"));
+                if (body.containsKey("categoria"))    g.setCategoria((String) body.get("categoria"));
+                if (body.containsKey("servicioId"))   g.setServicioId(((Number) body.get("servicioId")).longValue());
+                if (body.containsKey("activo"))       g.setActivo((Boolean) body.get("activo"));
+                return ResponseEntity.ok(galeriaRepo.save(g));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/tenants/barberia-demo/galeria/{id}")
+    public ResponseEntity<?> eliminarDemoGaleria(@PathVariable Long id) {
+        return galeriaRepo.findById(id)
+            .filter(g -> DEMO_SLUG.equals(g.getTenantId()))
+            .map(g -> {
+                g.setActivo(false);
+                galeriaRepo.save(g);
+                return ResponseEntity.ok(Map.of("eliminado", id));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ── Gestión de categorías de la demo ──────────────────────────────────────
+
+    @GetMapping("/tenants/barberia-demo/categorias")
+    public List<?> getdemoCategorias() {
+        return categoriaServicioRepo.findByTenantIdAndActivoTrueOrderByOrdenAsc(DEMO_SLUG);
+    }
+
+    @PostMapping("/tenants/barberia-demo/categorias")
+    public ResponseEntity<?> crearDemoCategoria(@RequestBody Map<String, Object> body) {
+        String nombre = (String) body.get("nombre");
+        if (nombre == null || nombre.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "nombre es obligatorio"));
+        com.agente.atencion.entity.CategoriaServicio c = new com.agente.atencion.entity.CategoriaServicio();
+        c.setTenantId(DEMO_SLUG);
+        c.setNombre(nombre.trim());
+        c.setEmoji((String) body.get("emoji"));
+        if (body.get("orden") != null) c.setOrden(((Number) body.get("orden")).intValue());
+        c.setActivo(true);
+        return ResponseEntity.ok(categoriaServicioRepo.save(c));
+    }
+
+    @PutMapping("/tenants/barberia-demo/categorias/{id}")
+    public ResponseEntity<?> actualizarDemoCategoria(@PathVariable Long id,
+                                                      @RequestBody Map<String, Object> body) {
+        return categoriaServicioRepo.findById(id)
+            .filter(c -> DEMO_SLUG.equals(c.getTenantId()))
+            .map(c -> {
+                if (body.containsKey("nombre"))  c.setNombre(((String) body.get("nombre")).trim());
+                if (body.containsKey("emoji"))   c.setEmoji((String) body.get("emoji"));
+                if (body.containsKey("orden"))   c.setOrden(((Number) body.get("orden")).intValue());
+                if (body.containsKey("activo"))  c.setActivo((Boolean) body.get("activo"));
+                return ResponseEntity.ok(categoriaServicioRepo.save(c));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/tenants/barberia-demo/categorias/{id}")
+    public ResponseEntity<?> eliminarDemoCategoria(@PathVariable Long id) {
+        return categoriaServicioRepo.findById(id)
+            .filter(c -> DEMO_SLUG.equals(c.getTenantId()))
+            .map(c -> {
+                c.setActivo(false);
+                categoriaServicioRepo.save(c);
+                return ResponseEntity.ok(Map.of("eliminado", id));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ── Configuración del negocio demo ───────────────────────────────────────
+
+    @GetMapping("/tenants/barberia-demo/config")
+    public ResponseEntity<?> getDemoConfig() {
+        com.agente.atencion.entity.NegocioConfig cfg =
+            negocioConfigRepo.findById(DEMO_SLUG)
+                .orElseGet(() -> { var c = new com.agente.atencion.entity.NegocioConfig(); c.setTenantId(DEMO_SLUG); return c; });
+        return ResponseEntity.ok(cfg);
+    }
+
+    @PutMapping("/tenants/barberia-demo/config")
+    @Transactional
+    public ResponseEntity<?> updateDemoConfig(@RequestBody Map<String, Object> body) {
+        com.agente.atencion.entity.NegocioConfig cfg =
+            negocioConfigRepo.findById(DEMO_SLUG)
+                .orElseGet(() -> { var c = new com.agente.atencion.entity.NegocioConfig(); c.setTenantId(DEMO_SLUG); return c; });
+        if (body.containsKey("nombre"))         cfg.setNombre((String) body.get("nombre"));
+        if (body.containsKey("tagline"))        cfg.setTagline((String) body.get("tagline"));
+        if (body.containsKey("heroTitulo1"))    cfg.setHeroTitulo1((String) body.get("heroTitulo1"));
+        if (body.containsKey("heroTitulo2"))    cfg.setHeroTitulo2((String) body.get("heroTitulo2"));
+        if (body.containsKey("heroDesc"))       cfg.setHeroDesc((String) body.get("heroDesc"));
+        if (body.containsKey("footerDesc"))     cfg.setFooterDesc((String) body.get("footerDesc"));
+        if (body.containsKey("direccion"))      cfg.setDireccion((String) body.get("direccion"));
+        if (body.containsKey("telefono"))       cfg.setTelefono((String) body.get("telefono"));
+        if (body.containsKey("email"))          cfg.setEmail((String) body.get("email"));
+        if (body.containsKey("whatsapp"))       cfg.setWhatsapp((String) body.get("whatsapp"));
+        if (body.containsKey("instagramHandle")) cfg.setInstagramHandle((String) body.get("instagramHandle"));
+        if (body.containsKey("timeZone"))       cfg.setTimeZone((String) body.get("timeZone"));
+        if (body.containsKey("colorPrimario"))  cfg.setColorPrimario((String) body.get("colorPrimario"));
+        if (body.containsKey("colorFondo"))     cfg.setColorFondo((String) body.get("colorFondo"));
+        if (body.containsKey("colorTexto"))     cfg.setColorTexto((String) body.get("colorTexto"));
+        if (body.containsKey("logoUrl"))        cfg.setLogoUrl((String) body.get("logoUrl"));
+        if (body.containsKey("heroBgUrl"))      cfg.setHeroBgUrl((String) body.get("heroBgUrl"));
+        if (body.containsKey("moneda"))         cfg.setMoneda((String) body.get("moneda"));
+        if (body.containsKey("paisCodigo"))     cfg.setPaisCodigo((String) body.get("paisCodigo"));
+        if (body.containsKey("horario1"))       cfg.setHorario1((String) body.get("horario1"));
+        if (body.containsKey("horario2"))       cfg.setHorario2((String) body.get("horario2"));
+        if (body.containsKey("horario3"))       cfg.setHorario3((String) body.get("horario3"));
+        return ResponseEntity.ok(negocioConfigRepo.save(cfg));
     }
 
     private String generarCodigoPorTipo(TipoCodigo tipo) {

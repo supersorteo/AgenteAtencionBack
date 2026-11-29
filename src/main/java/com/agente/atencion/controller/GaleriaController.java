@@ -16,6 +16,8 @@ import java.util.List;
 @RequestMapping("/api/v1/galeria")
 public class GaleriaController {
 
+    private static final String DEMO_SLUG = "barberia-demo";
+
     @Autowired private GaleriaRepository galeriaRepository;
     @Autowired private PlanLimitesService planLimites;
 
@@ -29,9 +31,11 @@ public class GaleriaController {
                                    @jakarta.validation.Valid @RequestBody Galeria galeria,
                                    Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         planLimites.validarNuevaFoto(tenantId);
         galeria.setId(null);
         galeria.setTenantId(tenantId);
+        galeria.setActivo(true);
         return ResponseEntity.ok(galeriaRepository.save(galeria));
     }
 
@@ -41,6 +45,7 @@ public class GaleriaController {
                                                @jakarta.validation.Valid @RequestBody Galeria datos,
                                                Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         return galeriaRepository.findById(id)
             .filter(g -> g.getTenantId().equals(tenantId))
             .map(g -> {
@@ -49,6 +54,9 @@ public class GaleriaController {
                 g.setImagenUrl(datos.getImagenUrl());
                 g.setCategoria(datos.getCategoria());
                 g.setServicioId(datos.getServicioId());
+                if (Boolean.TRUE.equals(datos.getActivo()) && !Boolean.TRUE.equals(g.getActivo())) {
+                    planLimites.validarNuevaFoto(tenantId);
+                }
                 g.setActivo(datos.getActivo());
                 return ResponseEntity.ok(galeriaRepository.save(g));
             })
@@ -60,6 +68,7 @@ public class GaleriaController {
                                          @PathVariable Long id,
                                          Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         return galeriaRepository.findById(id)
             .filter(g -> g.getTenantId().equals(tenantId))
             .map(g -> {

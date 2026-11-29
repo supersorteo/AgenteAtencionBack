@@ -32,6 +32,7 @@ public class BarberoController {
     @Autowired private UsuarioRepository usuarioRepository;
     @Autowired private BarberoService barberoService;
     @Autowired private DisponibilidadCache disponibilidadCache;
+    @Autowired private com.agente.atencion.service.PlanLimitesService planLimites;
 
     @GetMapping("/{tenantId}")
     public List<Barbero> listar(@PathVariable String tenantId) {
@@ -67,6 +68,9 @@ public class BarberoController {
                 b.setNombre(datos.getNombre());
                 b.setEspecialidad(datos.getEspecialidad());
                 b.setFoto(datos.getFoto());
+                if (Boolean.TRUE.equals(datos.getActivo()) && !Boolean.TRUE.equals(b.getActivo())) {
+                    planLimites.validarNuevoBarbero(tenantId);
+                }
                 b.setActivo(datos.getActivo());
                 Barbero guardado = barberoRepository.save(b);
                 disponibilidadCache.evictTenant(tenantId);

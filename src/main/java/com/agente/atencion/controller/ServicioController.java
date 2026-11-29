@@ -18,6 +18,8 @@ import java.util.List;
 @RequestMapping("/api/v1/servicios")
 public class ServicioController {
 
+    private static final String DEMO_SLUG = "barberia-demo";
+
     @Autowired private ServicioRepository servicioRepository;
     @Autowired private DisponibilidadCache disponibilidadCache;
     @Autowired private PlanLimitesService planLimites;
@@ -33,6 +35,7 @@ public class ServicioController {
                                            @jakarta.validation.Valid @RequestBody Servicio servicio,
                                            Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         planLimites.validarNuevoServicio(tenantId);
         servicio.setId(null);
         servicio.setTenantId(tenantId);
@@ -47,6 +50,7 @@ public class ServicioController {
                                                 @jakarta.validation.Valid @RequestBody Servicio datos,
                                                 Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         return servicioRepository.findById(id)
             .filter(s -> s.getTenantId().equals(tenantId))
             .map(s -> {
@@ -72,6 +76,7 @@ public class ServicioController {
                                           @PathVariable Long id,
                                           Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         return servicioRepository.findById(id)
             .filter(s -> s.getTenantId().equals(tenantId))
             .map(s -> {

@@ -40,6 +40,18 @@ public class SuperAdminController {
     private static final SecureRandom RND = new SecureRandom();
     private static final int LONGITUD_CODIGO = 12;
     private static final String DEMO_SLUG = "barberia-demo";
+    private static final Path UPLOADS_DIR = Path.of("./uploads").toAbsolutePath().normalize();
+
+    private static void borrarArchivoLocal(String urlRelativa) {
+        if (urlRelativa == null || !urlRelativa.startsWith("/uploads/")) return;
+        try {
+            Path nombre = Path.of(urlRelativa).getFileName();
+            if (nombre == null) return;
+            Path objetivo = UPLOADS_DIR.resolve(nombre).normalize();
+            if (!objetivo.startsWith(UPLOADS_DIR)) return;
+            Files.deleteIfExists(objetivo);
+        } catch (Exception ignored) {}
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.agente.atencion.service.DemoCredencialService demoCredenciales;
@@ -358,9 +370,7 @@ public class SuperAdminController {
                 if (body.containsKey("foto")) {
                     String oldFoto = b.getFoto();
                     String newFoto = (String) body.get("foto");
-                    if (oldFoto != null && oldFoto.startsWith("/uploads/") && !oldFoto.equals(newFoto)) {
-                        try { Files.deleteIfExists(Path.of("." + oldFoto)); } catch (Exception ignored) {}
-                    }
+                    if (!java.util.Objects.equals(oldFoto, newFoto)) borrarArchivoLocal(oldFoto);
                     b.setFoto(newFoto);
                 }
                 if (body.containsKey("activo")) b.setActivo((Boolean) body.get("activo"));
@@ -379,9 +389,7 @@ public class SuperAdminController {
             bloqueoRepo.deleteByBarberoId(id);
             horarioRepo.deleteByBarberoIdIn(List.of(id));
             barberoRepo.deleteById(id);
-            if (foto != null && foto.startsWith("/uploads/")) {
-                try { Files.deleteIfExists(Path.of("." + foto)); } catch (Exception ignored) {}
-            }
+            borrarArchivoLocal(foto);
             return ResponseEntity.ok(Map.of("eliminado", id));
         }).orElse(ResponseEntity.notFound().build());
     }

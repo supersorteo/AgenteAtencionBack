@@ -62,7 +62,7 @@ class PayPalServiceTest {
         p.setEstado(EstadoPago.PENDIENTE);
         p.setMonto(USD_50);
         p.setMoneda("USD");
-        p.setTipoPlan(TipoCodigo.PLAN_3M);
+        p.setTipoPlan(TipoCodigo.PLAN_PROFESIONAL);
         return p;
     }
 
@@ -82,13 +82,13 @@ class PayPalServiceTest {
     @Test
     void iniciarCheckout_creaLaOrdenConUrlsDeRetornoYGuardaElIdDePayPal() {
         Pago pago = orden(ProveedorPago.PAYPAL, null);
-        when(pagoService.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_3M, "barber-x")).thenReturn(pago);
-        when(client.crearOrden(pago, "Corteo - Suscripción 3 meses",
+        when(pagoService.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "barber-x")).thenReturn(pago);
+        when(client.crearOrden(pago, "Corteo - Suscripción 1 mes",
             "https://app.test/pago/resultado?ref=ref-1",
             "https://app.test/pago/resultado?ref=ref-1&cancelado=1"))
             .thenReturn(new PayPalClient.OrdenCreada("ORD12345", "https://paypal.test/pay"));
 
-        var checkout = service.iniciarCheckout(TipoCodigo.PLAN_3M, "barber-x");
+        var checkout = service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x");
 
         assertEquals("ref-1", checkout.referencia());
         assertEquals("https://paypal.test/pay", checkout.checkoutUrl());
@@ -99,11 +99,11 @@ class PayPalServiceTest {
     void iniciarCheckout_deshabilitadoOSinCredenciales_503SinCrearOrden() {
         service = new PayPalService(props(false, "cid", "secret", "WH-1"), client, pagoService);
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
-            assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_3M, null)).getStatusCode());
+            assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null)).getStatusCode());
 
         service = new PayPalService(props(true, "", "secret", "WH-1"), client, pagoService);
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
-            assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_3M, null)).getStatusCode());
+            assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null)).getStatusCode());
 
         verifyNoInteractions(client, pagoService);
     }

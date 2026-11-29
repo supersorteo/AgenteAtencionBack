@@ -68,11 +68,11 @@ class SuscripcionServiceTest {
         when(tenantRepo.findById("a")).thenReturn(Optional.of(t));
         when(tenantRepo.save(any(Tenant.class))).thenAnswer(i -> i.getArgument(0));
 
-        Tenant r = service.extender("a", TipoCodigo.PLAN_3M, "ARS", HOY);
+        Tenant r = service.extender("a", TipoCodigo.PLAN_PROFESIONAL, "ARS", HOY);
 
-        assertEquals(HOY.plusDays(10).plusMonths(3), r.getFechaVencimientoSuscripcion());
+        assertEquals(HOY.plusDays(10).plusMonths(1), r.getFechaVencimientoSuscripcion());
         assertEquals(HOY.plusDays(10), r.getFechaRegistro());
-        assertEquals(TipoCodigo.PLAN_3M, r.getPlanTipo());
+        assertEquals(TipoCodigo.PLAN_PROFESIONAL, r.getPlanTipo());
         assertEquals("ARS", r.getMoneda());
         verify(tenantConfigService).evictTenant("a");
     }
@@ -83,7 +83,7 @@ class SuscripcionServiceTest {
         when(tenantRepo.findById("a")).thenReturn(Optional.of(t));
         when(tenantRepo.save(any(Tenant.class))).thenAnswer(i -> i.getArgument(0));
 
-        Tenant r = service.extender("a", TipoCodigo.PLAN_1M, null, HOY);
+        Tenant r = service.extender("a", TipoCodigo.PLAN_EMPRENDEDOR, null, HOY);
 
         assertEquals(HOY.plusMonths(1), r.getFechaVencimientoSuscripcion());
     }
@@ -94,6 +94,6 @@ class SuscripcionServiceTest {
         when(tenantRepo.findById("a")).thenReturn(Optional.of(t));
         when(tenantRepo.save(any(Tenant.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertEquals(HOY.plusMonths(12), service.extender("a", TipoCodigo.PLAN_12M, "USD", HOY).getFechaVencimientoSuscripcion());
+        assertEquals(HOY.plusMonths(1), service.extender("a", TipoCodigo.PLAN_PROFESIONAL, "USD", HOY).getFechaVencimientoSuscripcion());
     }
 }

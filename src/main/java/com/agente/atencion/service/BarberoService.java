@@ -18,10 +18,12 @@ public class BarberoService {
     @Autowired private BloqueoHorarioRepository bloqueoRepository;
     @Autowired private UsuarioRepository usuarioRepository;
     @Autowired private AuthCacheService authCache;
+    @Autowired private PlanLimitesService planLimites;
 
     @Transactional
     @CacheEvict(value = "barberos", key = "#tenantId")
     public Barbero crearConHorarios(String tenantId, Barbero barbero) {
+        planLimites.validarNuevoBarbero(tenantId);
         barbero.setId(null);
         barbero.setTenantId(tenantId);
         Barbero saved = barberoRepository.save(barbero);

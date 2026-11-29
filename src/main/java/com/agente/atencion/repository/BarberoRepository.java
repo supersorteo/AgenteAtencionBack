@@ -19,4 +19,6 @@ public interface BarberoRepository extends JpaRepository<Barbero, Long> {
     List<Barbero> findByTenantIdAndActivoTrue(String tenantId);
 
     List<Barbero> findByTenantId(String tenantId);
+
+    long countByTenantIdAndActivoTrue(String tenantId);
 }

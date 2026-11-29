@@ -48,20 +48,20 @@ class PagoControllerTest {
         p.setReferencia("ref-1");
         p.setEstado(estado);
         p.setTenantId(tenantId);
-        p.setTipoPlan(TipoCodigo.PLAN_3M);
+        p.setTipoPlan(TipoCodigo.PLAN_PROFESIONAL);
         p.setMoneda("ARS");
         p.setMonto(new BigDecimal("60000.00"));
-        p.setCodigoGenerado("3M-ABCDEFGHJKLM");
+        p.setCodigoGenerado("PRO-ABCDEFGHJKLM");
         return p;
     }
 
     @Test
     void crearOrden_devuelveReferenciaYUrlDeCheckout() throws Exception {
-        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_3M, "barber-x"))
+        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x"))
             .thenReturn(new MercadoPagoService.CheckoutCreado("ref-1", "https://mp.test/c"));
 
         mvc.perform(post("/api/pagos/mercadopago/orden").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"plan\":\"PLAN_3M\",\"tenantId\":\"barber-x\"}"))
+                .content("{\"plan\":\"PLAN_PROFESIONAL\",\"tenantId\":\"barber-x\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.referencia").value("ref-1"))
             .andExpect(jsonPath("$.checkoutUrl").value("https://mp.test/c"));
@@ -69,14 +69,14 @@ class PagoControllerTest {
 
     @Test
     void crearOrden_tenantEnBlancoSeTrataComoAltaNueva() throws Exception {
-        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_1M, null))
+        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null))
             .thenReturn(new MercadoPagoService.CheckoutCreado("ref-2", "https://mp.test/c"));
 
         mvc.perform(post("/api/pagos/mercadopago/orden").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"plan\":\"PLAN_1M\",\"tenantId\":\"  \"}"))
+                .content("{\"plan\":\"PLAN_EMPRENDEDOR\",\"tenantId\":\"  \"}"))
             .andExpect(status().isOk());
 
-        verify(mercadoPagoService).iniciarCheckout(TipoCodigo.PLAN_1M, null);
+        verify(mercadoPagoService).iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null);
     }
 
     @Test
@@ -92,11 +92,11 @@ class PagoControllerTest {
 
     @Test
     void crearOrden_pasarelaDeshabilitada_503() throws Exception {
-        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_3M, null))
+        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null))
             .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "no disponible"));
 
         mvc.perform(post("/api/pagos/mercadopago/orden").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"plan\":\"PLAN_3M\"}"))
+                .content("{\"plan\":\"PLAN_PROFESIONAL\"}"))
             .andExpect(status().isServiceUnavailable());
     }
 
@@ -138,8 +138,8 @@ class PagoControllerTest {
         mvc.perform(get("/api/pagos/orden/ref-1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.estado").value("APROBADO"))
-            .andExpect(jsonPath("$.codigo").value("3M-ABCDEFGHJKLM"))
-            .andExpect(jsonPath("$.plan").value("PLAN_3M"))
+            .andExpect(jsonPath("$.codigo").value("PRO-ABCDEFGHJKLM"))
+            .andExpect(jsonPath("$.plan").value("PLAN_PROFESIONAL"))
             .andExpect(jsonPath("$.moneda").value("ARS"));
     }
 

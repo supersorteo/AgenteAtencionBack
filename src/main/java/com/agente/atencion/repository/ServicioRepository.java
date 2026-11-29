@@ -13,4 +13,6 @@ public interface ServicioRepository extends JpaRepository<Servicio, Long> {
 
     List<Servicio> findByTenantId(String tenantId);
     void deleteByTenantId(String tenantId);
+
+    long countByTenantIdAndActivoTrue(String tenantId);
 }

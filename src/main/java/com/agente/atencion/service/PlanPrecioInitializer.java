@@ -22,10 +22,8 @@ public class PlanPrecioInitializer {
         if (repo.count() > 0) return;
 
         Object[][] defaults = {
-            { TipoCodigo.PLAN_1M,  new BigDecimal("20"),  new BigDecimal("800"),  new BigDecimal("31000") },
-            { TipoCodigo.PLAN_3M,  new BigDecimal("50"),  new BigDecimal("2000"), new BigDecimal("77500") },
-            { TipoCodigo.PLAN_6M,  new BigDecimal("90"),  new BigDecimal("3600"), new BigDecimal("139500") },
-            { TipoCodigo.PLAN_12M, new BigDecimal("150"), new BigDecimal("6000"), new BigDecimal("232500") },
+            { TipoCodigo.PLAN_EMPRENDEDOR, new BigDecimal("9.99"),  new BigDecimal("399"), new BigDecimal("9990") },
+            { TipoCodigo.PLAN_PROFESIONAL, new BigDecimal("19.99"), new BigDecimal("799"), new BigDecimal("19990") },
         };
 
         for (Object[] row : defaults) {

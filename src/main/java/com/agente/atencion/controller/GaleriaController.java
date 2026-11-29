@@ -4,6 +4,7 @@ import com.agente.atencion.entity.Galeria;
 import com.agente.atencion.repository.GaleriaRepository;
 import com.agente.atencion.security.AuthUtils;
 import com.agente.atencion.security.UsuarioAutenticado;
+import com.agente.atencion.service.PlanLimitesService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import java.util.List;
 public class GaleriaController {
 
     @Autowired private GaleriaRepository galeriaRepository;
+    @Autowired private PlanLimitesService planLimites;
 
     @GetMapping("/{tenantId}")
     public List<Galeria> listar(@PathVariable String tenantId) {
@@ -27,9 +29,7 @@ public class GaleriaController {
                                    @jakarta.validation.Valid @RequestBody Galeria galeria,
                                    Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        long total = galeriaRepository.countByTenantIdAndActivoTrue(tenantId);
-        if (total >= 10) return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(java.util.Map.of("error", "Límite de 10 imágenes por galería alcanzado."));
+        planLimites.validarNuevaFoto(tenantId);
         galeria.setId(null);
         galeria.setTenantId(tenantId);
         return ResponseEntity.ok(galeriaRepository.save(galeria));

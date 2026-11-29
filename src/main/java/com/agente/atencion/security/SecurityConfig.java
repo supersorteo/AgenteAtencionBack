@@ -49,6 +49,7 @@ public class SecurityConfig {
                     "/api/pagos/webhook/paypal").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/pagos/orden/*").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/superadmin/tenants/barberia-demo/reset").permitAll()
                 .requestMatchers("/api/superadmin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/v1/chat/**").permitAll()
                 // Landing: GET de catálogo y disponibilidad sin auth

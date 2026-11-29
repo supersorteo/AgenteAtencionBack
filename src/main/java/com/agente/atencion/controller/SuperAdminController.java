@@ -23,7 +23,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.cache.annotation.CacheEvict;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -344,6 +347,7 @@ public class SuperAdminController {
     }
 
     @PutMapping("/tenants/barberia-demo/barberos/{id}")
+    @CacheEvict(value = "barberos", key = "\"barberia-demo\"")
     public ResponseEntity<?> actualizarDemoBarbero(@PathVariable Long id,
                                                      @RequestBody Map<String, Object> body) {
         return barberoRepo.findById(id)
@@ -351,7 +355,14 @@ public class SuperAdminController {
             .map(b -> {
                 if (body.containsKey("nombre")) b.setNombre(((String) body.get("nombre")).trim());
                 if (body.containsKey("especialidad")) b.setEspecialidad((String) body.get("especialidad"));
-                if (body.containsKey("foto")) b.setFoto((String) body.get("foto"));
+                if (body.containsKey("foto")) {
+                    String oldFoto = b.getFoto();
+                    String newFoto = (String) body.get("foto");
+                    if (oldFoto != null && oldFoto.startsWith("/uploads/") && !oldFoto.equals(newFoto)) {
+                        try { Files.deleteIfExists(Path.of("." + oldFoto)); } catch (Exception ignored) {}
+                    }
+                    b.setFoto(newFoto);
+                }
                 if (body.containsKey("activo")) b.setActivo((Boolean) body.get("activo"));
                 return ResponseEntity.ok(barberoRepo.save(b));
             })
@@ -360,14 +371,19 @@ public class SuperAdminController {
 
     @DeleteMapping("/tenants/barberia-demo/barberos/{id}")
     @Transactional
+    @CacheEvict(value = "barberos", key = "\"barberia-demo\"")
     public ResponseEntity<?> eliminarDemoBarbero(@PathVariable Long id) {
-        if (barberoRepo.findById(id).filter(b -> DEMO_SLUG.equals(b.getTenantId())).isEmpty())
-            return ResponseEntity.notFound().build();
-        turnoRepo.deleteByBarberoId(id);
-        bloqueoRepo.deleteByBarberoId(id);
-        horarioRepo.deleteByBarberoIdIn(List.of(id));
-        barberoRepo.deleteById(id);
-        return ResponseEntity.ok(Map.of("eliminado", id));
+        return barberoRepo.findById(id).filter(b -> DEMO_SLUG.equals(b.getTenantId())).map(b -> {
+            String foto = b.getFoto();
+            turnoRepo.deleteByBarberoId(id);
+            bloqueoRepo.deleteByBarberoId(id);
+            horarioRepo.deleteByBarberoIdIn(List.of(id));
+            barberoRepo.deleteById(id);
+            if (foto != null && foto.startsWith("/uploads/")) {
+                try { Files.deleteIfExists(Path.of("." + foto)); } catch (Exception ignored) {}
+            }
+            return ResponseEntity.ok(Map.of("eliminado", id));
+        }).orElse(ResponseEntity.notFound().build());
     }
 
     private HorarioBarbero h(Long barberoId, int dia, String ini, String fin) {

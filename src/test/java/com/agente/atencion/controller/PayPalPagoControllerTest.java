@@ -45,20 +45,20 @@ class PayPalPagoControllerTest {
         p.setReferencia("ref-1");
         p.setEstado(estado);
         p.setTenantId(tenantId);
-        p.setTipoPlan(TipoCodigo.PLAN_3M);
+        p.setTipoPlan(TipoCodigo.PLAN_PROFESIONAL);
         p.setMoneda("USD");
         p.setMonto(new BigDecimal("50.00"));
-        p.setCodigoGenerado("3M-ABCDEFGHJKLM");
+        p.setCodigoGenerado("PRO-ABCDEFGHJKLM");
         return p;
     }
 
     @Test
     void crearOrden_devuelveReferenciaYUrlDeAprobacion() throws Exception {
-        when(payPalService.iniciarCheckout(TipoCodigo.PLAN_3M, "barber-x"))
+        when(payPalService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x"))
             .thenReturn(new PayPalService.CheckoutCreado("ref-1", "https://paypal.test/pay"));
 
         mvc.perform(post("/api/pagos/paypal/orden").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"plan\":\"PLAN_3M\",\"tenantId\":\"barber-x\"}"))
+                .content("{\"plan\":\"PLAN_PROFESIONAL\",\"tenantId\":\"barber-x\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.referencia").value("ref-1"))
             .andExpect(jsonPath("$.checkoutUrl").value("https://paypal.test/pay"));
@@ -74,11 +74,11 @@ class PayPalPagoControllerTest {
 
     @Test
     void crearOrden_pasarelaDeshabilitada_503() throws Exception {
-        when(payPalService.iniciarCheckout(TipoCodigo.PLAN_1M, null))
+        when(payPalService.iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null))
             .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "no disponible"));
 
         mvc.perform(post("/api/pagos/paypal/orden").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"plan\":\"PLAN_1M\"}"))
+                .content("{\"plan\":\"PLAN_EMPRENDEDOR\"}"))
             .andExpect(status().isServiceUnavailable());
     }
 
@@ -89,7 +89,7 @@ class PayPalPagoControllerTest {
         mvc.perform(post("/api/pagos/paypal/orden/ref-1/capturar").param("orderId", "ORD12345"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.estado").value("APROBADO"))
-            .andExpect(jsonPath("$.codigo").value("3M-ABCDEFGHJKLM"))
+            .andExpect(jsonPath("$.codigo").value("PRO-ABCDEFGHJKLM"))
             .andExpect(jsonPath("$.moneda").value("USD"));
     }
 

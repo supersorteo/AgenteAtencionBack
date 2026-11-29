@@ -55,7 +55,7 @@ class MercadoPagoServiceTest {
         p.setEstado(estado);
         p.setMonto(MONTO);
         p.setMoneda("ARS");
-        p.setTipoPlan(TipoCodigo.PLAN_3M);
+        p.setTipoPlan(TipoCodigo.PLAN_PROFESIONAL);
         return p;
     }
 
@@ -70,10 +70,10 @@ class MercadoPagoServiceTest {
     @Test
     void iniciarCheckout_creaLaOrdenYDevuelveLaUrl() {
         Pago pago = orden(ProveedorPago.MERCADOPAGO, EstadoPago.PENDIENTE);
-        when(pagoService.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_3M, "barber-x")).thenReturn(pago);
-        when(client.crearPreferencia(pago, "Corteo - Suscripción 3 meses")).thenReturn("https://mp.test/checkout");
+        when(pagoService.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_PROFESIONAL, "barber-x")).thenReturn(pago);
+        when(client.crearPreferencia(pago, "Corteo - Suscripción 1 mes")).thenReturn("https://mp.test/checkout");
 
-        var checkout = service.iniciarCheckout(TipoCodigo.PLAN_3M, "barber-x");
+        var checkout = service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x");
 
         assertEquals("ref-1", checkout.referencia());
         assertEquals("https://mp.test/checkout", checkout.checkoutUrl());
@@ -82,10 +82,10 @@ class MercadoPagoServiceTest {
     @Test
     void iniciarCheckout_tituloEnSingularParaUnMes() {
         Pago pago = orden(ProveedorPago.MERCADOPAGO, EstadoPago.PENDIENTE);
-        when(pagoService.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_1M, null)).thenReturn(pago);
+        when(pagoService.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_EMPRENDEDOR, null)).thenReturn(pago);
         when(client.crearPreferencia(pago, "Corteo - Suscripción 1 mes")).thenReturn("https://mp.test/c");
 
-        assertEquals("https://mp.test/c", service.iniciarCheckout(TipoCodigo.PLAN_1M, null).checkoutUrl());
+        assertEquals("https://mp.test/c", service.iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null).checkoutUrl());
     }
 
     @Test
@@ -93,7 +93,7 @@ class MercadoPagoServiceTest {
         service = new MercadoPagoService(props(false, "TOKEN", SECRETO), client, validator, pagoService);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.iniciarCheckout(TipoCodigo.PLAN_3M, null));
+            () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
         verifyNoInteractions(pagoService, client);
@@ -104,7 +104,7 @@ class MercadoPagoServiceTest {
         service = new MercadoPagoService(props(true, "", SECRETO), client, validator, pagoService);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.iniciarCheckout(TipoCodigo.PLAN_3M, null));
+            () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
         verifyNoInteractions(pagoService, client);

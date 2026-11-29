@@ -5,6 +5,7 @@ import com.agente.atencion.repository.ServicioRepository;
 import com.agente.atencion.security.AuthUtils;
 import com.agente.atencion.security.UsuarioAutenticado;
 import com.agente.atencion.service.DisponibilidadCache;
+import com.agente.atencion.service.PlanLimitesService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ public class ServicioController {
 
     @Autowired private ServicioRepository servicioRepository;
     @Autowired private DisponibilidadCache disponibilidadCache;
+    @Autowired private PlanLimitesService planLimites;
 
     @GetMapping("/{tenantId}")
     public List<Servicio> listar(@PathVariable String tenantId) {
@@ -31,6 +33,7 @@ public class ServicioController {
                                            @jakarta.validation.Valid @RequestBody Servicio servicio,
                                            Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        planLimites.validarNuevoServicio(tenantId);
         servicio.setId(null);
         servicio.setTenantId(tenantId);
         servicio.setActivo(true);
@@ -52,6 +55,10 @@ public class ServicioController {
                 s.setPrecio(datos.getPrecio());
                 s.setDuracionMinutos(datos.getDuracionMinutos());
                 s.setEmoji(datos.getEmoji());
+                if (datos.getCategoria()   != null) s.setCategoria(datos.getCategoria());
+                if (datos.getImagenUrl()   != null) s.setImagenUrl(datos.getImagenUrl());
+                if (datos.getImagenUrl2()  != null) s.setImagenUrl2(datos.getImagenUrl2());
+                if (datos.getImagenUrl3()  != null) s.setImagenUrl3(datos.getImagenUrl3());
                 Servicio guardado = servicioRepository.save(s);
                 disponibilidadCache.evictTenant(tenantId);
                 return ResponseEntity.ok(guardado);

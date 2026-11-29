@@ -52,7 +52,7 @@ class PagoServiceTest {
     @BeforeEach
     void setUp() {
         precios = new PlanPrecio();
-        precios.setTipo(TipoCodigo.PLAN_3M);
+        precios.setTipo(TipoCodigo.PLAN_PROFESIONAL);
         precios.setPrecioUsd(new BigDecimal("50.00"));
         precios.setPrecioArs(new BigDecimal("60000.00"));
         precios.setPrecioUyu(new BigDecimal("2000.00"));
@@ -71,7 +71,7 @@ class PagoServiceTest {
         p.setReferencia("ref-1");
         p.setTenantId(tenantId);
         p.setProveedor(ProveedorPago.MERCADOPAGO);
-        p.setTipoPlan(TipoCodigo.PLAN_3M);
+        p.setTipoPlan(TipoCodigo.PLAN_PROFESIONAL);
         p.setMonto(new BigDecimal("60000.00"));
         p.setMoneda("ARS");
         p.setEstado(estado);
@@ -86,10 +86,10 @@ class PagoServiceTest {
 
     @Test
     void crearOrden_mercadoPago_cobraPrecioArsCongelado() {
-        when(planPrecioRepo.findById(TipoCodigo.PLAN_3M)).thenReturn(Optional.of(precios));
+        when(planPrecioRepo.findById(TipoCodigo.PLAN_PROFESIONAL)).thenReturn(Optional.of(precios));
         when(pagoRepo.save(any(Pago.class))).thenAnswer(i -> i.getArgument(0));
 
-        Pago p = service.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_3M, null);
+        Pago p = service.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_PROFESIONAL, null);
 
         assertEquals(new BigDecimal("60000.00"), p.getMonto());
         assertEquals("ARS", p.getMoneda());
@@ -100,10 +100,10 @@ class PagoServiceTest {
 
     @Test
     void crearOrden_paypal_cobraPrecioUsd() {
-        when(planPrecioRepo.findById(TipoCodigo.PLAN_3M)).thenReturn(Optional.of(precios));
+        when(planPrecioRepo.findById(TipoCodigo.PLAN_PROFESIONAL)).thenReturn(Optional.of(precios));
         when(pagoRepo.save(any(Pago.class))).thenAnswer(i -> i.getArgument(0));
 
-        Pago p = service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_3M, null);
+        Pago p = service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, null);
 
         assertEquals(new BigDecimal("50.00"), p.getMonto());
         assertEquals("USD", p.getMoneda());
@@ -112,10 +112,10 @@ class PagoServiceTest {
     @Test
     void crearOrden_sinPrecioConfigurado_400() {
         precios.setPrecioArs(null);
-        when(planPrecioRepo.findById(TipoCodigo.PLAN_3M)).thenReturn(Optional.of(precios));
+        when(planPrecioRepo.findById(TipoCodigo.PLAN_PROFESIONAL)).thenReturn(Optional.of(precios));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_3M, null));
+            () -> service.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_PROFESIONAL, null));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(pagoRepo, never()).save(any());
@@ -124,7 +124,7 @@ class PagoServiceTest {
     @Test
     void crearOrden_renovacionDeLaDemo_400() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_3M, SuscripcionService.DEMO_SLUG));
+            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, SuscripcionService.DEMO_SLUG));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 
@@ -132,7 +132,7 @@ class PagoServiceTest {
     void crearOrden_tenantInexistente_404() {
         when(tenantRepo.findById("x")).thenReturn(Optional.empty());
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_3M, "x"));
+            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "x"));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
@@ -140,7 +140,7 @@ class PagoServiceTest {
     void crearOrden_tenantDesactivado_403() {
         when(tenantRepo.findById("x")).thenReturn(Optional.of(tenant("x", false)));
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_3M, "x"));
+            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "x"));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
@@ -154,11 +154,11 @@ class PagoServiceTest {
         Pago r = service.confirmarAprobado("ref-1", "mp-9", new BigDecimal("60000.00"), "ARS", "{}");
 
         assertEquals(EstadoPago.APROBADO, r.getEstado());
-        assertTrue(r.getCodigoGenerado().startsWith("3M-"));
+        assertTrue(r.getCodigoGenerado().startsWith("PRO-"));
         assertEquals("mp-9", r.getExternalId());
         ArgumentCaptor<CodigoInvitacion> captor = ArgumentCaptor.forClass(CodigoInvitacion.class);
         verify(codigoRepo).save(captor.capture());
-        assertEquals(TipoCodigo.PLAN_3M, captor.getValue().getTipo());
+        assertEquals(TipoCodigo.PLAN_PROFESIONAL, captor.getValue().getTipo());
         verify(suscripcionService, never()).extender(anyString(), any(), any());
     }
 
@@ -172,7 +172,7 @@ class PagoServiceTest {
 
         assertEquals(EstadoPago.APROBADO, r.getEstado());
         assertNull(r.getCodigoGenerado());
-        verify(suscripcionService).extender("barber-x", TipoCodigo.PLAN_3M, "ARS");
+        verify(suscripcionService).extender("barber-x", TipoCodigo.PLAN_PROFESIONAL, "ARS");
         verify(codigoRepo, never()).save(any());
     }
 
@@ -236,7 +236,7 @@ class PagoServiceTest {
         Pago r = service.confirmarAprobado("ref-1", "mp-10", new BigDecimal("60000.00"), "ARS", "{}");
 
         assertEquals(EstadoPago.APROBADO, r.getEstado());
-        verify(suscripcionService).extender(eq("barber-x"), eq(TipoCodigo.PLAN_3M), eq("ARS"));
+        verify(suscripcionService).extender(eq("barber-x"), eq(TipoCodigo.PLAN_PROFESIONAL), eq("ARS"));
     }
 
     @Test

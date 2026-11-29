@@ -24,6 +24,7 @@ import java.util.Map;
 public class BarberoController {
 
     private static final Logger log = LoggerFactory.getLogger(BarberoController.class);
+    private static final String DEMO_SLUG = "barberia-demo";
     @Autowired private BarberoRepository barberoRepository;
     @Autowired private HorarioBarberoRepository horarioRepository;
     @Autowired private TurnoRepository turnoRepository;
@@ -44,6 +45,8 @@ public class BarberoController {
             log.warn("FORBIDDEN crear-barbero tenant={}", tenantId);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        if (DEMO_SLUG.equals(tenantId))
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         Barbero saved = barberoService.crearConHorarios(tenantId, barbero);
         disponibilidadCache.evictTenant(tenantId);
         log.info("barbero-creado tenant={} id={} nombre={}", tenantId, saved.getId(), saved.getNombre());
@@ -57,6 +60,7 @@ public class BarberoController {
                                                @jakarta.validation.Valid @RequestBody Barbero datos,
                                                Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         return barberoRepository.findById(id)
             .filter(b -> b.getTenantId().equals(tenantId))
             .map(b -> {
@@ -97,6 +101,7 @@ public class BarberoController {
             log.warn("FORBIDDEN eliminar-barbero tenant={} id={}", tenantId, id);
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         if (barberoRepository.findById(id).filter(b -> b.getTenantId().equals(tenantId)).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
@@ -140,6 +145,7 @@ public class BarberoController {
                                                           @jakarta.validation.Valid @RequestBody HorarioBarbero horario,
                                                           Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         if (barberoRepository.findById(id).filter(b -> b.getTenantId().equals(tenantId)).isEmpty())
             return ResponseEntity.notFound().build();
         HorarioBarbero guardado = barberoService.guardarHorarioDia(id, horario);
@@ -153,6 +159,7 @@ public class BarberoController {
                                              @PathVariable Integer dia,
                                              Authentication auth) {
         if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         if (barberoRepository.findById(id).filter(b -> b.getTenantId().equals(tenantId)).isEmpty())
             return ResponseEntity.notFound().build();
         barberoService.eliminarHorarioDia(id, dia);

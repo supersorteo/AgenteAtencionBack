@@ -37,8 +37,11 @@ public class UploadController {
     public ResponseEntity<?> upload(@PathVariable String tenantId,
                                      @RequestParam("file") MultipartFile file,
                                      Authentication auth) {
-        if (auth == null || !(auth.getPrincipal() instanceof UsuarioAutenticado u)
-                || !tenantId.equals(u.tenantId())) {
+        if (auth == null || !(auth.getPrincipal() instanceof UsuarioAutenticado u)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        boolean esSuperAdmin = "SUPER_ADMIN".equals(u.rol());
+        if (!esSuperAdmin && !tenantId.equals(u.tenantId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         if (file.isEmpty()) {

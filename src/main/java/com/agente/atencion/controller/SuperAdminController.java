@@ -439,7 +439,7 @@ public class SuperAdminController {
             @RequestBody(required = false) Map<String, String> body) {
         if (barberoRepo.findById(id).filter(b -> DEMO_SLUG.equals(b.getTenantId())).isEmpty())
             return ResponseEntity.notFound().build();
-        var usuarioOpt = usuarioRepo.findByBarberoIdAndActivoTrue(id);
+        var usuarioOpt = usuarioRepo.findFirstByBarberoIdAndActivoTrue(id);
         if (usuarioOpt.isEmpty())
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "El barbero no tiene usuario asociado"));
         var usuario = usuarioOpt.get();

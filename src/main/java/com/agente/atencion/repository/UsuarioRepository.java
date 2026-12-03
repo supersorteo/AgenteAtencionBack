@@ -11,7 +11,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     List<Usuario> findByTenantIdAndActivoTrue(String tenantId);
     List<Usuario> findByRolAndActivoTrue(String rol);
     long countByRolAndActivoTrue(String rol);
-    Optional<Usuario> findByBarberoIdAndActivoTrue(Long barberoId);
+    Optional<Usuario> findFirstByBarberoIdAndActivoTrue(Long barberoId);
     Optional<Usuario> findByBarberoId(Long barberoId);
     void deleteByTenantId(String tenantId);
 }

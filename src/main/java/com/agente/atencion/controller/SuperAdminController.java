@@ -8,6 +8,7 @@ import com.agente.atencion.entity.HorarioBarbero;
 import com.agente.atencion.entity.PlanPrecio;
 import com.agente.atencion.entity.Tenant;
 import com.agente.atencion.entity.TipoCodigo;
+import com.agente.atencion.entity.Usuario;
 import com.agente.atencion.repository.*;
 import jakarta.validation.Valid;
 import com.agente.atencion.security.AuthCacheService;
@@ -342,6 +343,9 @@ public class SuperAdminController {
         String nombre = (String) body.get("nombre");
         if (nombre == null || nombre.isBlank())
             return ResponseEntity.badRequest().body(Map.of("error", "nombre es obligatorio"));
+        String password = (String) body.get("password");
+        if (password == null || password.length() < 8)
+            return ResponseEntity.badRequest().body(Map.of("error", "password obligatorio, mín. 8 caracteres"));
         Barbero b = new Barbero();
         b.setTenantId(DEMO_SLUG);
         b.setNombre(nombre.trim());
@@ -355,7 +359,19 @@ public class SuperAdminController {
         // Horario estándar demo: Mar–Sab 9–20, Dom 10–15
         for (int dia : new int[]{2, 3, 4, 5, 6}) horarioRepo.save(h(b.getId(), dia, "09:00", "20:00"));
         horarioRepo.save(h(b.getId(), 7, "10:00", "15:00"));
-        return ResponseEntity.ok(Map.of("id", b.getId(), "nombre", b.getNombre()));
+        // Crear usuario vinculado al barbero demo
+        String username = "barbero" + b.getId();
+        Usuario u = new Usuario();
+        u.setUsername(username);
+        u.setPassword(encoder.encode(password));
+        u.setTenantId(DEMO_SLUG);
+        u.setRol("BARBERO");
+        u.setBarberoId(b.getId());
+        u.setActivo(true);
+        usuarioRepo.save(u);
+        // Guardar credenciales en plaintext para pre-cargar el login demo
+        demoCredenciales.guardarBarbero(b.getId(), username, password);
+        return ResponseEntity.ok(Map.of("id", b.getId(), "nombre", b.getNombre(), "username", username));
     }
 
     @PutMapping("/tenants/barberia-demo/barberos/{id}")
@@ -390,6 +406,11 @@ public class SuperAdminController {
             horarioRepo.deleteByBarberoIdIn(List.of(id));
             barberoRepo.deleteById(id);
             borrarArchivoLocal(foto);
+            // Eliminar usuario vinculado (hard delete para demo)
+            usuarioRepo.findFirstByBarberoIdAndActivoTrue(id)
+                .ifPresent(u -> usuarioRepo.deleteById(u.getId()));
+            // Limpiar credenciales demo
+            demoCredenciales.eliminarBarbero(id);
             return ResponseEntity.ok(Map.of("eliminado", id));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -453,6 +474,8 @@ public class SuperAdminController {
             .truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
         usuarioRepo.save(usuario);
         authCache.evict(usuario.getUsername());
+        // Sincronizar contraseña en plaintext para el login demo
+        demoCredenciales.actualizarBarbero(id, nuevaPass);
         return ResponseEntity.ok(Map.of("username", usuario.getUsername(), "updated", true));
     }
 

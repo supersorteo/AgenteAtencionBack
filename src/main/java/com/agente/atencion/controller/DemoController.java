@@ -3,6 +3,7 @@ package com.agente.atencion.controller;
 import com.agente.atencion.service.DemoCredencialService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,10 +27,18 @@ public class DemoController {
             .orElse(ResponseEntity.notFound().build());
     }
 
-    // Credenciales del barbero demo para precargar el tab "Soy barbero"
+    // Credenciales del barbero demo para precargar el tab "Soy barbero" (legacy, fila única)
     @GetMapping("/barbero-credenciales")
     public ResponseEntity<?> barberoCredenciales() {
         return credenciales.obtenerBarbero()
+            .<ResponseEntity<?>>map(c -> ResponseEntity.ok(Map.of("username", c.getUsername(), "password", c.getPassword())))
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    // Credenciales del barbero demo por ID (nuevo flow multi-barbero)
+    @GetMapping("/barbero-credenciales/{barberoId}")
+    public ResponseEntity<?> barberoCredencialesPorId(@PathVariable Long barberoId) {
+        return credenciales.obtenerPorBarberoId(barberoId)
             .<ResponseEntity<?>>map(c -> ResponseEntity.ok(Map.of("username", c.getUsername(), "password", c.getPassword())))
             .orElse(ResponseEntity.notFound().build());
     }

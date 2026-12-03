@@ -34,4 +34,31 @@ public class DemoCredencialService {
         c.setPassword(password);
         repo.save(c);
     }
+
+    // ── Credenciales por barbero (una fila por barbero, clave: DEMO_SLUG-barbero-{id}) ──
+
+    public void guardarBarbero(Long barberoId, String username, String password) {
+        String key = SuscripcionService.DEMO_SLUG + "-barbero-" + barberoId;
+        DemoCredencial c = repo.findById(key).orElseGet(() -> {
+            DemoCredencial n = new DemoCredencial();
+            n.setTenantId(key);
+            return n;
+        });
+        c.setUsername(username);
+        c.setPassword(password);
+        repo.save(c);
+    }
+
+    public void actualizarBarbero(Long barberoId, String password) {
+        String key = SuscripcionService.DEMO_SLUG + "-barbero-" + barberoId;
+        repo.findById(key).ifPresent(c -> { c.setPassword(password); repo.save(c); });
+    }
+
+    public void eliminarBarbero(Long barberoId) {
+        repo.deleteById(SuscripcionService.DEMO_SLUG + "-barbero-" + barberoId);
+    }
+
+    public Optional<DemoCredencial> obtenerPorBarberoId(Long barberoId) {
+        return repo.findById(SuscripcionService.DEMO_SLUG + "-barbero-" + barberoId);
+    }
 }

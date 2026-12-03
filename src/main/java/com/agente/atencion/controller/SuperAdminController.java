@@ -339,6 +339,7 @@ public class SuperAdminController {
 
     @PostMapping("/tenants/barberia-demo/barberos")
     @Transactional
+    @CacheEvict(value = "barberos", key = "\"barberia-demo\"")
     public ResponseEntity<?> crearDemoBarbero(@RequestBody Map<String, Object> body) {
         String nombre = (String) body.get("nombre");
         if (nombre == null || nombre.isBlank())

@@ -1,9 +1,8 @@
 -- ============================================================
 -- V11 — Seed usuario barbero demo + credenciales para display
+-- Hash BCrypt pre-computado de 'barbero123' con 10 rounds
+-- (evita dependencia de pgcrypto que puede no estar instalado)
 -- ============================================================
-
--- pgcrypto necesario para generar el hash BCrypt compatible con Spring Security
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- Crear un barbero demo si no existe ninguno activo en barberia-demo
 INSERT INTO barberos (tenant_id, nombre, especialidad, activo)
@@ -13,11 +12,11 @@ WHERE NOT EXISTS (
 );
 
 -- Crear usuario 'barbero' vinculado al primer barbero activo de la demo
--- Solo inserta si el username no existe en ningún tenant (username es global-unique)
+-- Solo inserta si el username 'barbero' no existe (username es global-unique)
 INSERT INTO usuarios (username, password, tenant_id, rol, barbero_id, activo)
 SELECT
     'barbero',
-    crypt('barbero123', gen_salt('bf', 10)),
+    '$2b$10$2L3O8sZbBGvGAO/fEFnHFutXY/Ypa9t9FqV6LwjX4xTm9k2TolSNa',
     'barberia-demo',
     'BARBERO',
     b.id,

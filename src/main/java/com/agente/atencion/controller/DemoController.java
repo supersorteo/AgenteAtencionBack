@@ -25,4 +25,12 @@ public class DemoController {
             .<ResponseEntity<?>>map(c -> ResponseEntity.ok(Map.of("username", c.getUsername(), "password", c.getPassword())))
             .orElse(ResponseEntity.notFound().build());
     }
+
+    // Credenciales del barbero demo para precargar el tab "Soy barbero"
+    @GetMapping("/barbero-credenciales")
+    public ResponseEntity<?> barberoCredenciales() {
+        return credenciales.obtenerBarbero()
+            .<ResponseEntity<?>>map(c -> ResponseEntity.ok(Map.of("username", c.getUsername(), "password", c.getPassword())))
+            .orElse(ResponseEntity.notFound().build());
+    }
 }

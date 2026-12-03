@@ -19,6 +19,10 @@ public class DemoCredencialService {
         return repo.findById(SuscripcionService.DEMO_SLUG);
     }
 
+    public Optional<DemoCredencial> obtenerBarbero() {
+        return repo.findById(SuscripcionService.DEMO_SLUG + "-barbero");
+    }
+
     // Solo se llama al reiniciar la contraseña del administrador de la demo desde el superadmin
     public void actualizar(String username, String password) {
         DemoCredencial c = repo.findById(SuscripcionService.DEMO_SLUG).orElseGet(() -> {

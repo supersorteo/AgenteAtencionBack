@@ -29,8 +29,8 @@ public class TasaCambioService {
     private static final double FALLBACK_ARS = 1500.0;
     private static final String API_URL = "https://api.frankfurter.app/latest?from=USD&to=UYU,ARS";
 
+    private final ObjectMapper mapper = new ObjectMapper();
     private final ConfigGlobalRepository repo;
-    private final ObjectMapper objectMapper;
 
     @PostConstruct
     public void inicializar() {
@@ -63,7 +63,7 @@ public class TasaCambioService {
                 .build();
         try {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            JsonNode root = objectMapper.readTree(response.body());
+            JsonNode root = mapper.readTree(response.body());
             JsonNode rates = root.get("rates");
             double uyu = rates.get("UYU").asDouble();
             double ars = rates.get("ARS").asDouble();

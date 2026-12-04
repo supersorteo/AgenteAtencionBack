@@ -40,6 +40,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/plan-precios").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/demo/credenciales").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/demo/barbero-credenciales/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/tasas-cambio").permitAll()
                 // Pagos: el cliente no está logueado al pagar; el webhook lo valida la firma de la pasarela
                 .requestMatchers(HttpMethod.POST,
                     "/api/pagos/mercadopago/orden",
@@ -52,6 +53,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/superadmin/tenants/barberia-demo/reset").permitAll()
                 .requestMatchers("/api/superadmin/**").hasRole("SUPER_ADMIN")
+                .requestMatchers("/api/v1/superadmin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/v1/chat/**").permitAll()
                 // Landing: GET de catálogo y disponibilidad sin auth
                 .requestMatchers(HttpMethod.GET,

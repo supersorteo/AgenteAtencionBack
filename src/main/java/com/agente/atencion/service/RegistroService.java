@@ -73,6 +73,7 @@ public class RegistroService {
         Tenant tenant = new Tenant();
         tenant.setId(slug);
         tenant.setNombre(req.nombreNegocio());
+        if (req.email() != null && !req.email().isBlank()) tenant.setEmail(req.email());
         tenant.setActivo(true);
         tenant.setFechaRegistro(java.time.LocalDate.now());
         tenant.setContexto("Sos el asistente virtual de " + req.nombreNegocio()

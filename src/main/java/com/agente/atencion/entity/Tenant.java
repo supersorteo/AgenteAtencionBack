@@ -23,4 +23,6 @@ public class Tenant {
     private TipoCodigo planTipo;
     @Column(length = 3)
     private String moneda;
+    @Column(name = "email")
+    private String email;
 }

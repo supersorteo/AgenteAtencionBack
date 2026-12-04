@@ -4,7 +4,6 @@ import com.agente.atencion.entity.ConfigGlobal;
 import com.agente.atencion.repository.ConfigGlobalRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,30 +24,22 @@ public class TasaCambioService {
 
     private static final String CLAVE_UYU = "tasa_uyu_usd";
     private static final String CLAVE_ARS = "tasa_ars_usd";
-    private static final double FALLBACK_UYU = 40.0;
-    private static final double FALLBACK_ARS = 1500.0;
-    private static final String API_URL = "https://api.frankfurter.app/latest?from=USD&to=UYU,ARS";
+    private static final String API_URL = "https://open.er-api.com/v6/latest/USD";
 
     private final ObjectMapper mapper = new ObjectMapper();
     private final ConfigGlobalRepository repo;
 
-    @PostConstruct
-    public void inicializar() {
-        try {
-            actualizarDesdeApi();
-        } catch (Exception e) {
-            log.warn("No se pudo actualizar tasas de cambio al iniciar: {}", e.getMessage());
-        }
-    }
-
     public Map<String, Object> obtenerTasasActuales() {
-        double tasaUyu = getValor(CLAVE_UYU, FALLBACK_UYU);
-        double tasaArs = getValor(CLAVE_ARS, FALLBACK_ARS);
+        Double tasaUyu = getValorONull(CLAVE_UYU);
+        Double tasaArs = getValorONull(CLAVE_ARS);
         LocalDateTime actualizadoEn = repo.findById(CLAVE_UYU)
                 .map(ConfigGlobal::getActualizadoEn)
                 .orElse(null);
-        return Map.of("tasaUyu", tasaUyu, "tasaArs", tasaArs, "actualizadoEn",
-                actualizadoEn != null ? actualizadoEn.toString() : "");
+        java.util.Map<String, Object> result = new java.util.HashMap<>();
+        result.put("tasaUyu", tasaUyu);
+        result.put("tasaArs", tasaArs);
+        result.put("actualizadoEn", actualizadoEn != null ? actualizadoEn.toString() : null);
+        return result;
     }
 
     @Transactional
@@ -63,6 +54,8 @@ public class TasaCambioService {
                 .build();
         try {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            log.info("API tasas-cambio status={} body-preview={}", response.statusCode(), response.body().substring(0, Math.min(120, response.body().length())));
+            if (response.statusCode() != 200) throw new RuntimeException("HTTP " + response.statusCode());
             JsonNode root = mapper.readTree(response.body());
             JsonNode rates = root.get("rates");
             double uyu = rates.get("UYU").asDouble();
@@ -94,12 +87,12 @@ public class TasaCambioService {
         repo.save(config);
     }
 
-    private double getValor(String clave, double fallback) {
+    private Double getValorONull(String clave) {
         return repo.findById(clave)
                 .map(c -> {
                     try { return Double.parseDouble(c.getValor()); }
-                    catch (NumberFormatException e) { return fallback; }
+                    catch (NumberFormatException e) { return null; }
                 })
-                .orElse(fallback);
+                .orElse(null);
     }
 }

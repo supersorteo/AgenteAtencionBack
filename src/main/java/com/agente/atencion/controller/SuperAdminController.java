@@ -75,6 +75,7 @@ public class SuperAdminController {
     private final CategoriaServicioRepository categoriaServicioRepo;
     private final GaleriaRepository galeriaRepo;
     private final NegocioConfigRepository negocioConfigRepo;
+    private final com.agente.atencion.repository.ClienteNotaRepository clienteNotaRepo;
     private final CloudinaryService cloudinaryService;
     private final PasswordEncoder encoder;
     private final SuscripcionService suscripcionService;
@@ -88,6 +89,7 @@ public class SuperAdminController {
                                 TurnoRepository turnoRepo, ServicioRepository servicioRepo,
                                 CategoriaServicioRepository categoriaServicioRepo,
                                 GaleriaRepository galeriaRepo, NegocioConfigRepository negocioConfigRepo,
+                                com.agente.atencion.repository.ClienteNotaRepository clienteNotaRepo,
                                 CloudinaryService cloudinaryService, PasswordEncoder encoder,
                                 SuscripcionService suscripcionService, TenantConfigService tenantConfigService,
                                 AuthCacheService authCache) {
@@ -106,6 +108,7 @@ public class SuperAdminController {
         this.categoriaServicioRepo = categoriaServicioRepo;
         this.galeriaRepo = galeriaRepo;
         this.negocioConfigRepo = negocioConfigRepo;
+        this.clienteNotaRepo = clienteNotaRepo;
         this.cloudinaryService = cloudinaryService;
         this.encoder = encoder;
     }
@@ -256,6 +259,7 @@ public class SuperAdminController {
         servicioRepo.deleteByTenantId(slug);
         categoriaServicioRepo.deleteByTenantId(slug);
         galeriaRepo.deleteByTenantId(slug);
+        clienteNotaRepo.deleteByTenantId(slug);
         usuarioRepo.deleteByTenantId(slug);
         authCache.evictAll();
         negocioConfigRepo.deleteById(slug);

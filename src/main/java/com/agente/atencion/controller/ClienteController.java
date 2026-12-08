@@ -1,6 +1,8 @@
 package com.agente.atencion.controller;
 
+import com.agente.atencion.entity.ClienteNota;
 import com.agente.atencion.entity.Turno;
+import com.agente.atencion.repository.ClienteNotaRepository;
 import com.agente.atencion.repository.TurnoRepository;
 import com.agente.atencion.security.AuthUtils;
 import com.agente.atencion.security.UsuarioAutenticado;
@@ -20,6 +22,7 @@ import java.util.Map;
 public class ClienteController {
 
     @Autowired private TurnoRepository turnoRepository;
+    @Autowired private ClienteNotaRepository clienteNotaRepository;
     @Autowired private com.agente.atencion.service.DashboardService dashboardService;
 
     @GetMapping("/{tenantId}/resumen")
@@ -75,5 +78,36 @@ public class ClienteController {
         List<Turno> turnos = turnoRepository.findByTenantIdAndPacienteOrderByFechaDescHoraDesc(
             tenantId, nombre, PageRequest.of(0, HISTORIAL_MAXIMO));
         return ResponseEntity.ok(turnos);
+    }
+
+    @GetMapping("/{tenantId}/{nombre}/notas")
+    public ResponseEntity<Map<String, String>> getNotas(@PathVariable String tenantId,
+                                                         @PathVariable String nombre,
+                                                         Authentication auth) {
+        if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        String notas = clienteNotaRepository
+            .findByTenantIdAndNombre(tenantId, nombre)
+            .map(ClienteNota::getNotas)
+            .orElse("");
+        return ResponseEntity.ok(Map.of("notas", notas != null ? notas : ""));
+    }
+
+    @PutMapping("/{tenantId}/{nombre}/notas")
+    public ResponseEntity<Void> saveNotas(@PathVariable String tenantId,
+                                           @PathVariable String nombre,
+                                           @RequestBody Map<String, String> body,
+                                           Authentication auth) {
+        if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        ClienteNota cn = clienteNotaRepository
+            .findByTenantIdAndNombre(tenantId, nombre)
+            .orElseGet(() -> {
+                ClienteNota n = new ClienteNota();
+                n.setTenantId(tenantId);
+                n.setNombre(nombre);
+                return n;
+            });
+        cn.setNotas(body.getOrDefault("notas", ""));
+        clienteNotaRepository.save(cn);
+        return ResponseEntity.ok().build();
     }
 }

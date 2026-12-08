@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Service
 public class RegistroService {
@@ -50,7 +51,17 @@ public class RegistroService {
 
     @Transactional
     public RegistroResponse registrar(RegistroRequest req) {
-        CodigoInvitacion codigoEntidad = resolverCodigo(req.codigoInvitacion());
+        CodigoInvitacion codigoEntidad;
+        if (req.codigoInvitacion() == null || req.codigoInvitacion().isBlank()) {
+            codigoEntidad = new CodigoInvitacion();
+            codigoEntidad.setCodigo(generarCodigoTrialUnico());
+            codigoEntidad.setTipo(com.agente.atencion.entity.TipoCodigo.PLAN_TRIAL);
+            codigoEntidad.setUsado(false);
+            codigoEntidad.setCreadoAt(LocalDateTime.now());
+            codigoRepo.save(codigoEntidad);
+        } else {
+            codigoEntidad = resolverCodigo(req.codigoInvitacion());
+        }
         validarCampos(req);
 
         String slug = generarSlug(req.nombreNegocio());
@@ -86,6 +97,8 @@ public class RegistroService {
         config.setNombre(req.nombreNegocio());
         config.setTagline("Tu barbería online");
         config.setTimeZone("America/Montevideo");
+        config.setPaisCodigo("UY");
+        config.setMoneda("UYU");
         configRepo.save(config);
 
         Usuario admin = new Usuario();
@@ -102,12 +115,21 @@ public class RegistroService {
         codigoEntidad.setUsadoPorUsername(req.username());
         codigoEntidad.setUsadoAt(LocalDateTime.now());
         if (codigoEntidad.getTipo() != null) {
-            LocalDate vencimiento = LocalDate.now().plusMonths(codigoEntidad.getTipo().meses);
+            LocalDate vencimiento = codigoEntidad.getTipo().esTrial()
+                ? LocalDate.now().plusDays(14)
+                : LocalDate.now().plusMonths(codigoEntidad.getTipo().meses);
             codigoEntidad.setFechaVencimiento(vencimiento);
             tenant.setFechaVencimientoSuscripcion(vencimiento);
             tenant.setPlanTipo(codigoEntidad.getTipo());
-            tenantRepo.save(tenant);
         }
+        // Fallback para códigos legacy sin tipo (tipo = null)
+        if (tenant.getFechaVencimientoSuscripcion() == null) {
+            tenant.setFechaVencimientoSuscripcion(LocalDate.now().plusDays(14));
+        }
+        if (req.planObjetivo() != null && !req.planObjetivo().isBlank()) {
+            tenant.setPlanObjetivo(req.planObjetivo());
+        }
+        tenantRepo.save(tenant);
         codigoRepo.save(codigoEntidad);
 
         return new RegistroResponse(slug, req.username(), "/" + slug + "/admin",
@@ -145,6 +167,11 @@ public class RegistroService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Este código ya fue utilizado. Solicitá uno nuevo al administrador.");
 
+        // Códigos de renovación (con tenantId) no son válidos para registro
+        if (c.getTenantId() != null)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Código de invitación inválido. Contactá al administrador.");
+
         return c;
     }
 
@@ -168,6 +195,45 @@ public class RegistroService {
         if (req.password() == null || req.password().length() < 8)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "La contraseña debe tener al menos 8 caracteres.");
+    }
+
+    @Transactional
+    public void renovar(String slug, String codigoStr) {
+        if (slug == null || slug.isBlank() || codigoStr == null || codigoStr.isBlank())
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Faltan campos requeridos.");
+
+        CodigoInvitacion ci = codigoRepo.findByCodigoAndTenantId(codigoStr.trim().toUpperCase(), slug)
+            .orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Código inválido."));
+        if (ci.isUsado())
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "El código ya fue utilizado.");
+        if (ci.getFechaVencimiento() != null && LocalDate.now().isAfter(ci.getFechaVencimiento()))
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "El código vencido.");
+
+        Tenant t = tenantRepo.findById(slug)
+            .orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Negocio no encontrado."));
+        LocalDate base = (t.getFechaVencimientoSuscripcion() != null
+                          && t.getFechaVencimientoSuscripcion().isAfter(LocalDate.now()))
+                          ? t.getFechaVencimientoSuscripcion() : LocalDate.now();
+        t.setFechaVencimientoSuscripcion(base.plusDays(30));
+        t.setActivo(true);
+        if (ci.getTipo() != null && !ci.getTipo().esTrial()) {
+            t.setPlanTipo(ci.getTipo());
+        }
+        tenantRepo.save(t);
+
+        ci.setUsado(true);
+        ci.setUsadoAt(LocalDateTime.now());
+        ci.setUsadoPorUsername(slug);
+        codigoRepo.save(ci);
+    }
+
+    private String generarCodigoTrialUnico() {
+        String candidato;
+        do {
+            candidato = "TRL-" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 8).toUpperCase();
+        } while (codigoRepo.existsByCodigo(candidato));
+        return candidato;
     }
 
     String generarSlug(String nombre) {

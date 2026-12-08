@@ -149,7 +149,8 @@ public class SuperAdminController {
                 t.isActivo(),
                 adminByTenant.getOrDefault(t.getId(), "—"),
                 t.getFechaRegistro(),
-                t.getFechaVencimientoSuscripcion()
+                t.getFechaVencimientoSuscripcion(),
+                t.getPlanTipo() != null ? t.getPlanTipo().name() : null
             ))
             .toList();
     }
@@ -201,7 +202,7 @@ public class SuperAdminController {
                 m.put("usadoPorUsername", c.getUsadoPorUsername());
                 m.put("usadoAt", c.getUsadoAt() != null ? c.getUsadoAt().toString() : null);
                 m.put("fechaVencimiento", c.getFechaVencimiento() != null ? c.getFechaVencimiento().toString() : null);
-                m.put("creadoAt", c.getCreadoAt().toString());
+                m.put("creadoAt", c.getCreadoAt() != null ? c.getCreadoAt().toString() : null);
                 return m;
             })
             .toList();
@@ -302,24 +303,52 @@ public class SuperAdminController {
         ));
     }
 
-    record ActualizarSuscripcionRequest(java.time.LocalDate fechaInicio, TipoCodigo tipoPlan) {}
+    @PostMapping("/tenants/{slug}/codigo-renovacion")
+    public ResponseEntity<?> generarCodigoRenovacion(@PathVariable String slug) {
+        if (!tenantRepo.existsById(slug))
+            return ResponseEntity.notFound().build();
+
+        // Código de 8 chars alfanumérico sin ambiguos (usa CHARS ya definido en la clase)
+        String codigo;
+        do {
+            StringBuilder sb = new StringBuilder(8);
+            for (int i = 0; i < 8; i++) sb.append(CHARS.charAt(RND.nextInt(CHARS.length())));
+            codigo = sb.toString();
+        } while (codigoRepo.existsById(codigo));
+
+        CodigoInvitacion ci = new CodigoInvitacion();
+        ci.setCodigo(codigo);
+        ci.setTenantId(slug);
+        ci.setUsado(false);
+        ci.setCreadoAt(LocalDateTime.now());
+        ci.setFechaVencimiento(java.time.LocalDate.now().plusDays(3));
+        codigoRepo.save(ci);
+
+        return ResponseEntity.ok(Map.of(
+            "codigo", codigo,
+            "vence", ci.getFechaVencimiento().toString()
+        ));
+    }
+
+    record ActualizarSuscripcionRequest(java.time.LocalDate fechaVencimiento, TipoCodigo tipoPlan) {}
 
     @PatchMapping("/tenants/{slug}/suscripcion")
     public ResponseEntity<?> actualizarSuscripcion(
             @PathVariable String slug,
             @RequestBody ActualizarSuscripcionRequest req) {
-        if (req.fechaInicio() == null || req.tipoPlan() == null)
-            return ResponseEntity.badRequest().body(Map.of("error", "fechaInicio y tipoPlan son requeridos."));
+        if (req.fechaVencimiento() == null || req.tipoPlan() == null)
+            return ResponseEntity.badRequest().body(Map.of("error", "fechaVencimiento y tipoPlan son requeridos."));
         return tenantRepo.findById(slug)
             .map(existente -> {
-                Tenant t = suscripcionService.fijar(slug, req.fechaInicio(), req.tipoPlan());
+                Tenant t = suscripcionService.fijar(slug, req.fechaVencimiento(), req.tipoPlan());
                 String adminUsername = usuarioRepo.findByTenantIdAndActivoTrue(slug).stream()
                     .filter(u -> "ADMIN".equals(u.getRol()))
                     .map(u -> u.getUsername())
                     .findFirst().orElse("—");
                 return ResponseEntity.ok(new TenantResumen(
                     t.getId(), t.getNombre(), t.isActivo(), adminUsername,
-                    t.getFechaRegistro(), t.getFechaVencimientoSuscripcion()
+                    t.getFechaRegistro(), t.getFechaVencimientoSuscripcion(),
+                    t.getPlanTipo() != null ? t.getPlanTipo().name() : null
                 ));
             })
             .orElse(ResponseEntity.notFound().build());

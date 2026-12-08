@@ -25,4 +25,6 @@ public class Tenant {
     private String moneda;
     @Column(name = "email")
     private String email;
+    @Column(name = "plan_objetivo", length = 50)
+    private String planObjetivo;
 }

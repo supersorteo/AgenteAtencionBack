@@ -1,6 +1,7 @@
 package com.agente.atencion.controller;
 
 import com.agente.atencion.entity.NegocioConfig;
+import com.agente.atencion.entity.TipoCodigo;
 import com.agente.atencion.repository.NegocioConfigRepository;
 import com.agente.atencion.repository.TenantRepository;
 import com.agente.atencion.security.UsuarioAutenticado;
@@ -13,6 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
 @RestController
@@ -28,12 +31,37 @@ public class NegocioConfigController {
     public ResponseEntity<?> get(@PathVariable String tenantId) {
         return tenantRepo.findById(tenantId)
             .map(tenant -> {
-                if (SuscripcionService.estado(tenant) != SuscripcionService.EstadoAcceso.ACTIVO) {
+                SuscripcionService.EstadoAcceso estado = SuscripcionService.estado(tenant);
+                if (estado == SuscripcionService.EstadoAcceso.VENCIDO) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body((Object) Map.of("error", "Suscripción vencida", "code", "SUBSCRIPTION_EXPIRED",
+                            "nombre", tenant.getNombre() != null ? tenant.getNombre() : ""));
+                }
+                if (estado != SuscripcionService.EstadoAcceso.ACTIVO) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body((Object) Map.of("error", "Barbería desactivada", "code", "TENANT_INACTIVE"));
                 }
                 return repo.findById(tenantId)
-                    .map(c -> ResponseEntity.ok((Object) c))
+                    .map(c -> {
+                        TipoCodigo planTipo = tenant.getPlanTipo();
+                        boolean trial = (planTipo == null || planTipo.esTrial());
+                        c.setEsTrial(trial);
+                        if (trial) {
+                            String obj = tenant.getPlanObjetivo();
+                            if ("PLAN_PROFESIONAL".equals(obj)) c.setPlanNombre("Prueba Plan Profesional");
+                            else if ("PLAN_EMPRENDEDOR".equals(obj)) c.setPlanNombre("Prueba Plan Emprendedor");
+                            else c.setPlanNombre("Período de prueba");
+                        } else {
+                            c.setPlanNombre(planTipo == TipoCodigo.PLAN_EMPRENDEDOR ? "Plan Emprendedor" : "Plan Profesional");
+                        }
+                        int diasTotal = trial ? 14 : (planTipo.meses * 30);
+                        c.setDiasTotalesPeriodo(diasTotal);
+                        if (tenant.getFechaVencimientoSuscripcion() != null) {
+                            long dias = ChronoUnit.DAYS.between(LocalDate.now(), tenant.getFechaVencimientoSuscripcion());
+                            c.setDiasRestantes((int) Math.max(0, dias));
+                        }
+                        return ResponseEntity.ok((Object) c);
+                    })
                     .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
             })
             .orElse(ResponseEntity.notFound().build());

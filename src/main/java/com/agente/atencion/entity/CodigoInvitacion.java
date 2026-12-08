@@ -18,4 +18,6 @@ public class CodigoInvitacion {
     private LocalDateTime usadoAt;
     private LocalDate fechaVencimiento;
     private LocalDateTime creadoAt;
+    @Column(name = "tenant_id")
+    private String tenantId;
 }

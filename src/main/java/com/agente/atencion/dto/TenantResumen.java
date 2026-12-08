@@ -8,5 +8,6 @@ public record TenantResumen(
     boolean activo,
     String adminUsername,
     LocalDate fechaRegistro,
-    LocalDate fechaVencimientoSuscripcion
+    LocalDate fechaVencimientoSuscripcion,
+    String planTipo
 ) {}

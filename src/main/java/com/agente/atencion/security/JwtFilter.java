@@ -49,12 +49,18 @@ public class JwtFilter extends OncePerRequestFilter {
                     var estado = tenant == null
                         ? SuscripcionService.EstadoAcceso.DESACTIVADO
                         : SuscripcionService.estado(tenant);
-                    if (estado != SuscripcionService.EstadoAcceso.ACTIVO) {
+                    if (estado == SuscripcionService.EstadoAcceso.VENCIDO) {
+                        if (!esLecturaSegura(req)) {
+                            res.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            res.setContentType("application/json");
+                            res.getWriter().write("{\"error\":\"La suscripción de tu barbería venció. Renová tu plan para continuar.\",\"code\":\"SUBSCRIPTION_EXPIRED\"}");
+                            return;
+                        }
+                        // GET/HEAD/OPTIONS pasan para permitir lectura de datos históricos
+                    } else if (estado == SuscripcionService.EstadoAcceso.DESACTIVADO) {
                         res.setStatus(HttpServletResponse.SC_FORBIDDEN);
                         res.setContentType("application/json");
-                        res.getWriter().write(estado == SuscripcionService.EstadoAcceso.VENCIDO
-                            ? "{\"error\":\"La suscripción de tu barbería venció. Renová tu plan para continuar.\",\"code\":\"SUBSCRIPTION_EXPIRED\"}"
-                            : "{\"error\":\"Barbería desactivada\",\"code\":\"TENANT_INACTIVE\"}");
+                        res.getWriter().write("{\"error\":\"Barbería desactivada\",\"code\":\"TENANT_INACTIVE\"}");
                         return;
                     }
                 }
@@ -94,6 +100,11 @@ public class JwtFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(req, res);
+    }
+
+    private boolean esLecturaSegura(HttpServletRequest req) {
+        String method = req.getMethod();
+        return "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
     }
 
     private static final java.util.Set<String> RECURSOS_PUBLICOS = java.util.Set.of(

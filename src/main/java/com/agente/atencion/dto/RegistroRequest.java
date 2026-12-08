@@ -22,5 +22,7 @@ public record RegistroRequest(
     @Size(min = 6, message = "La contraseña debe tener al menos 6 caracteres")
     String password,
 
-    String codigoInvitacion
+    String codigoInvitacion,
+
+    String planObjetivo
 ) {}

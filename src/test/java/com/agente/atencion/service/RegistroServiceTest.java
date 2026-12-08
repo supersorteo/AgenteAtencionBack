@@ -85,18 +85,27 @@ class RegistroServiceTest {
 
     @Test
     void registrarLanzaForbiddenSiCodigoInvalido() {
-        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "CODIGO-MALO");
+        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "CODIGO-MALO", null);
         assertThatThrownBy(() -> sut.registrar(req))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("Código de invitación");
     }
 
     @Test
-    void registrarLanzaForbiddenSiCodigoNulo() {
-        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", null);
-        assertThatThrownBy(() -> sut.registrar(req))
-            .isInstanceOf(ResponseStatusException.class)
-            .hasMessageContaining("Código de invitación");
+    void registrarConCodigoNuloUsaTrialAutomatico() {
+        when(tenantRepo.existsById(anyString())).thenReturn(false);
+        when(usuarioRepo.findByUsernameAndActivoTrue(anyString())).thenReturn(Optional.empty());
+        when(encoder.encode(anyString())).thenReturn("hashed");
+        when(tenantRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(configRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(usuarioRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(codigoRepo.existsByCodigo(anyString())).thenReturn(false);
+
+        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", null, null);
+        RegistroResponse res = sut.registrar(req);
+
+        assertThat(res.slug()).isEqualTo("mi-barberia");
+        verify(codigoRepo).save(argThat(c -> c.getCodigo().startsWith("TRL-")));
     }
 
     @Test
@@ -107,7 +116,7 @@ class RegistroServiceTest {
         usado.setUsadoPorUsername("otro");
         when(codigoRepo.findWithLockByCodigo("USADO123")).thenReturn(Optional.of(usado));
 
-        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "USADO123");
+        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "USADO123", null);
         assertThatThrownBy(() -> sut.registrar(req))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("ya fue utilizado");
@@ -117,7 +126,7 @@ class RegistroServiceTest {
 
     @Test
     void registrarLanzaBadRequestSiNombreVacio() {
-        var req = new RegistroRequest("", "Juan", null, "juan", "pass1234", "BARBEROS2026");
+        var req = new RegistroRequest("", "Juan", null, "juan", "pass1234", "BARBEROS2026", null);
         assertThatThrownBy(() -> sut.registrar(req))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("nombre del negocio");
@@ -125,7 +134,7 @@ class RegistroServiceTest {
 
     @Test
     void registrarLanzaBadRequestSiPasswordCorta() {
-        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "abc", "BARBEROS2026");
+        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "abc", "BARBEROS2026", null);
         assertThatThrownBy(() -> sut.registrar(req))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("contraseña");
@@ -133,7 +142,7 @@ class RegistroServiceTest {
 
     @Test
     void registrarLanzaBadRequestSiUsernameInvalido() {
-        var req = new RegistroRequest("Mi Barberia", "Juan", null, "ju@an!", "pass1234", "BARBEROS2026");
+        var req = new RegistroRequest("Mi Barberia", "Juan", null, "ju@an!", "pass1234", "BARBEROS2026", null);
         assertThatThrownBy(() -> sut.registrar(req))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("usuario");
@@ -141,7 +150,7 @@ class RegistroServiceTest {
 
     @Test
     void registrarLanzaBadRequestSiSlugResultanteVacio() {
-        var req = new RegistroRequest("!!! ###", "Juan", null, "juan", "pass1234", "BARBEROS2026");
+        var req = new RegistroRequest("!!! ###", "Juan", null, "juan", "pass1234", "BARBEROS2026", null);
         assertThatThrownBy(() -> sut.registrar(req))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("nombre del negocio");
@@ -150,7 +159,7 @@ class RegistroServiceTest {
     @Test
     void registrarLanzaConflictSiSlugYaExiste() {
         when(tenantRepo.existsById("mi-barberia")).thenReturn(true);
-        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "BARBEROS2026");
+        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "BARBEROS2026", null);
         assertThatThrownBy(() -> sut.registrar(req))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("nombre");
@@ -160,7 +169,7 @@ class RegistroServiceTest {
     void registrarLanzaConflictSiUsernameYaExiste() {
         when(tenantRepo.existsById(anyString())).thenReturn(false);
         when(usuarioRepo.findByUsernameAndActivoTrue("juan")).thenReturn(Optional.of(new Usuario()));
-        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "BARBEROS2026");
+        var req = new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "BARBEROS2026", null);
         assertThatThrownBy(() -> sut.registrar(req))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("usuario");
@@ -176,7 +185,7 @@ class RegistroServiceTest {
         when(usuarioRepo.save(any())).thenAnswer(i -> i.getArgument(0));
 
         RegistroResponse res = sut.registrar(
-            new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "BARBEROS2026")
+            new RegistroRequest("Mi Barberia", "Juan", null, "juan", "pass1234", "BARBEROS2026", null)
         );
 
         assertThat(res.slug()).isEqualTo("mi-barberia");

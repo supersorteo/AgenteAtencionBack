@@ -1,5 +1,6 @@
 package com.agente.atencion.entity;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.Data;
@@ -100,4 +101,21 @@ public class NegocioConfig {
     @Column(columnDefinition = "TEXT")
     @Size(max = 5000)
     private String t3Texto;
+
+    // No persistido — calculado por el controlador al servir la config
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer diasRestantes;
+
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer diasTotalesPeriodo;
+
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean esTrial;
+
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String planNombre;
 }

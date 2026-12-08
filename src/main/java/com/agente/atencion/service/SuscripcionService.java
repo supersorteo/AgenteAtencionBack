@@ -61,11 +61,10 @@ public class SuscripcionService {
     }
 
     @Transactional
-    public Tenant fijar(String tenantId, LocalDate inicio, TipoCodigo plan) {
+    public Tenant fijar(String tenantId, LocalDate fechaVencimiento, TipoCodigo plan) {
         Tenant t = tenantRepo.findById(tenantId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Negocio no encontrado."));
-        t.setFechaRegistro(inicio);
-        t.setFechaVencimientoSuscripcion(inicio.plusMonths(plan.meses));
+        t.setFechaVencimientoSuscripcion(fechaVencimiento);
         t.setPlanTipo(plan);
         Tenant saved = tenantRepo.save(t);
         tenantConfigService.evictTenant(tenantId);

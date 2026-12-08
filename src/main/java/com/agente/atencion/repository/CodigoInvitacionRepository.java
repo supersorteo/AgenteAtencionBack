@@ -11,6 +11,9 @@ public interface CodigoInvitacionRepository extends JpaRepository<CodigoInvitaci
     long countByUsado(boolean usado);
     java.util.List<CodigoInvitacion> findAllByUsadoPorUsername(String username);
     long deleteByTipoIsNull();
+    java.util.Optional<CodigoInvitacion> findByCodigoAndTenantId(String codigo, String tenantId);
+
+    boolean existsByCodigo(String codigo);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     java.util.Optional<CodigoInvitacion> findWithLockByCodigo(String codigo);

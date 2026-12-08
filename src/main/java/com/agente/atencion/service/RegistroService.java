@@ -202,7 +202,8 @@ public class RegistroService {
         if (slug == null || slug.isBlank() || codigoStr == null || codigoStr.isBlank())
             throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Faltan campos requeridos.");
 
-        CodigoInvitacion ci = codigoRepo.findByCodigoAndTenantId(codigoStr.trim().toUpperCase(), slug)
+        // Pessimistic lock previene race condition de doble uso del código
+        CodigoInvitacion ci = codigoRepo.findWithLockByCodigoAndTenantId(codigoStr.trim().toUpperCase(), slug)
             .orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Código inválido."));
         if (ci.isUsado())
             throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "El código ya fue utilizado.");
@@ -211,11 +212,13 @@ public class RegistroService {
 
         Tenant t = tenantRepo.findById(slug)
             .orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Negocio no encontrado."));
+        // No re-activar tenants desactivados por el superadmin (solo se puede renovar si está activo)
+        if (!t.isActivo())
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN, "Este negocio fue desactivado. Contactá al administrador.");
         LocalDate base = (t.getFechaVencimientoSuscripcion() != null
                           && t.getFechaVencimientoSuscripcion().isAfter(LocalDate.now()))
                           ? t.getFechaVencimientoSuscripcion() : LocalDate.now();
         t.setFechaVencimientoSuscripcion(base.plusDays(30));
-        t.setActivo(true);
         if (ci.getTipo() != null && !ci.getTipo().esTrial()) {
             t.setPlanTipo(ci.getTipo());
         }

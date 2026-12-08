@@ -17,4 +17,7 @@ public interface CodigoInvitacionRepository extends JpaRepository<CodigoInvitaci
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     java.util.Optional<CodigoInvitacion> findWithLockByCodigo(String codigo);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    java.util.Optional<CodigoInvitacion> findWithLockByCodigoAndTenantId(String codigo, String tenantId);
 }

@@ -303,22 +303,25 @@ public class SuperAdminController {
         ));
     }
 
+    record CodigoRenovacionRequest(String planTipo) {}
+
     @PostMapping("/tenants/{slug}/codigo-renovacion")
-    public ResponseEntity<?> generarCodigoRenovacion(@PathVariable String slug) {
+    public ResponseEntity<?> generarCodigoRenovacion(
+            @PathVariable String slug,
+            @RequestBody(required = false) CodigoRenovacionRequest req) {
         if (!tenantRepo.existsById(slug))
             return ResponseEntity.notFound().build();
 
-        // Código de 8 chars alfanumérico sin ambiguos (usa CHARS ya definido en la clase)
+        TipoCodigo tipo = (req != null && "PLAN_PROFESIONAL".equals(req.planTipo()))
+            ? TipoCodigo.PLAN_PROFESIONAL : TipoCodigo.PLAN_EMPRENDEDOR;
+
         String codigo;
-        do {
-            StringBuilder sb = new StringBuilder(8);
-            for (int i = 0; i < 8; i++) sb.append(CHARS.charAt(RND.nextInt(CHARS.length())));
-            codigo = sb.toString();
-        } while (codigoRepo.existsById(codigo));
+        do { codigo = generarCodigoPorTipo(tipo); } while (codigoRepo.existsById(codigo));
 
         CodigoInvitacion ci = new CodigoInvitacion();
         ci.setCodigo(codigo);
         ci.setTenantId(slug);
+        ci.setTipo(tipo);
         ci.setUsado(false);
         ci.setCreadoAt(LocalDateTime.now());
         ci.setFechaVencimiento(java.time.LocalDate.now().plusDays(3));
@@ -326,8 +329,18 @@ public class SuperAdminController {
 
         return ResponseEntity.ok(Map.of(
             "codigo", codigo,
+            "tipo", tipo.name(),
             "vence", ci.getFechaVencimiento().toString()
         ));
+    }
+
+    @DeleteMapping("/codigos/{codigo}")
+    @Transactional
+    public ResponseEntity<?> eliminarCodigo(@PathVariable String codigo) {
+        if (!codigoRepo.existsById(codigo))
+            return ResponseEntity.notFound().build();
+        codigoRepo.deleteById(codigo);
+        return ResponseEntity.ok(Map.of("eliminado", codigo));
     }
 
     record ActualizarSuscripcionRequest(java.time.LocalDate fechaVencimiento, TipoCodigo tipoPlan) {}

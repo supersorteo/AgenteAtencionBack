@@ -24,5 +24,7 @@ public record RegistroRequest(
 
     String codigoInvitacion,
 
-    String planObjetivo
+    String planObjetivo,
+
+    String paisCodigo
 ) {}

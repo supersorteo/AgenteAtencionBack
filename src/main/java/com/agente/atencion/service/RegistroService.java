@@ -96,9 +96,10 @@ public class RegistroService {
         config.setTenantId(slug);
         config.setNombre(req.nombreNegocio());
         config.setTagline("Tu barbería online");
-        config.setTimeZone("America/Montevideo");
-        config.setPaisCodigo("UY");
-        config.setMoneda("UYU");
+        String pais = "AR".equals(req.paisCodigo()) ? "AR" : "UY";
+        config.setPaisCodigo(pais);
+        config.setMoneda("AR".equals(pais) ? "ARS" : "UYU");
+        config.setTimeZone("AR".equals(pais) ? "America/Argentina/Buenos_Aires" : "America/Montevideo");
         configRepo.save(config);
 
         Usuario admin = new Usuario();
@@ -202,9 +203,12 @@ public class RegistroService {
         if (slug == null || slug.isBlank() || codigoStr == null || codigoStr.isBlank())
             throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Faltan campos requeridos.");
 
-        // Pessimistic lock previene race condition de doble uso del código
-        CodigoInvitacion ci = codigoRepo.findWithLockByCodigoAndTenantId(codigoStr.trim().toUpperCase(), slug)
+        CodigoInvitacion ci = codigoRepo.findWithLockByCodigo(codigoStr.trim().toUpperCase())
             .orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Código inválido."));
+
+        // Bloquear si el código está reservado para otro tenant
+        if (ci.getTenantId() != null && !ci.getTenantId().equals(slug))
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Código inválido.");
         if (ci.isUsado())
             throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "El código ya fue utilizado.");
         if (ci.getFechaVencimiento() != null && LocalDate.now().isAfter(ci.getFechaVencimiento()))

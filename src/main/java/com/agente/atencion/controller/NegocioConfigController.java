@@ -28,14 +28,36 @@ public class NegocioConfigController {
     @Autowired private TenantConfigService tenantConfigService;
 
     @GetMapping("/{tenantId}")
-    public ResponseEntity<?> get(@PathVariable String tenantId) {
+    public ResponseEntity<?> get(@PathVariable String tenantId, Authentication auth) {
         return tenantRepo.findById(tenantId)
             .map(tenant -> {
                 SuscripcionService.EstadoAcceso estado = SuscripcionService.estado(tenant);
                 if (estado == SuscripcionService.EstadoAcceso.VENCIDO) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body((Object) Map.of("error", "Suscripción vencida", "code", "SUBSCRIPTION_EXPIRED",
-                            "nombre", tenant.getNombre() != null ? tenant.getNombre() : ""));
+                    boolean esAdmin = auth != null
+                        && auth.getPrincipal() instanceof UsuarioAutenticado u
+                        && tenantId.equals(u.tenantId())
+                        && "ADMIN".equals(u.rol());
+                    if (esAdmin) {
+                        // Admin autenticado en modo lectura — retorna config con flag
+                        return repo.findById(tenantId)
+                            .map(c -> {
+                                enrichConfig(c, tenant);
+                                c.setModoLectura(true);
+                                return ResponseEntity.ok((Object) c);
+                            })
+                            .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+                    } else {
+                        // Visita pública (landing) — deshabilitar reservas
+                        String pais = repo.findById(tenantId)
+                            .map(c -> c.getPaisCodigo()).orElse("UY");
+                        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body((Object) Map.of(
+                                "error", "Suscripción vencida",
+                                "code", "SUBSCRIPTION_EXPIRED",
+                                "nombre", tenant.getNombre() != null ? tenant.getNombre() : "",
+                                "paisCodigo", pais != null ? pais : "UY"
+                            ));
+                    }
                 }
                 if (estado != SuscripcionService.EstadoAcceso.ACTIVO) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -43,28 +65,32 @@ public class NegocioConfigController {
                 }
                 return repo.findById(tenantId)
                     .map(c -> {
-                        TipoCodigo planTipo = tenant.getPlanTipo();
-                        boolean trial = (planTipo == null || planTipo.esTrial());
-                        c.setEsTrial(trial);
-                        if (trial) {
-                            String obj = tenant.getPlanObjetivo();
-                            if ("PLAN_PROFESIONAL".equals(obj)) c.setPlanNombre("Prueba Plan Profesional");
-                            else if ("PLAN_EMPRENDEDOR".equals(obj)) c.setPlanNombre("Prueba Plan Emprendedor");
-                            else c.setPlanNombre("Período de prueba");
-                        } else {
-                            c.setPlanNombre(planTipo == TipoCodigo.PLAN_EMPRENDEDOR ? "Plan Emprendedor" : "Plan Profesional");
-                        }
-                        int diasTotal = trial ? 14 : (planTipo.meses * 30);
-                        c.setDiasTotalesPeriodo(diasTotal);
-                        if (tenant.getFechaVencimientoSuscripcion() != null) {
-                            long dias = ChronoUnit.DAYS.between(LocalDate.now(), tenant.getFechaVencimientoSuscripcion());
-                            c.setDiasRestantes((int) dias); // negativo = ya venció
-                        }
+                        enrichConfig(c, tenant);
                         return ResponseEntity.ok((Object) c);
                     })
                     .orElse(ResponseEntity.status(HttpStatus.NOT_FOUND).build());
             })
             .orElse(ResponseEntity.notFound().build());
+    }
+
+    private void enrichConfig(NegocioConfig c, com.agente.atencion.entity.Tenant tenant) {
+        TipoCodigo planTipo = tenant.getPlanTipo();
+        boolean trial = (planTipo == null || planTipo.esTrial());
+        c.setEsTrial(trial);
+        if (trial) {
+            String obj = tenant.getPlanObjetivo();
+            if ("PLAN_PROFESIONAL".equals(obj)) c.setPlanNombre("Prueba Plan Profesional");
+            else if ("PLAN_EMPRENDEDOR".equals(obj)) c.setPlanNombre("Prueba Plan Emprendedor");
+            else c.setPlanNombre("Período de prueba");
+        } else {
+            c.setPlanNombre(planTipo == TipoCodigo.PLAN_EMPRENDEDOR ? "Plan Emprendedor" : "Plan Profesional");
+        }
+        int diasTotal = trial ? 14 : (planTipo.meses * 30);
+        c.setDiasTotalesPeriodo(diasTotal);
+        if (tenant.getFechaVencimientoSuscripcion() != null) {
+            long dias = ChronoUnit.DAYS.between(LocalDate.now(), tenant.getFechaVencimientoSuscripcion());
+            c.setDiasRestantes((int) dias);
+        }
     }
 
     @PutMapping("/{tenantId}")

@@ -50,7 +50,7 @@ public class JwtFilter extends OncePerRequestFilter {
                         ? SuscripcionService.EstadoAcceso.DESACTIVADO
                         : SuscripcionService.estado(tenant);
                     if (estado == SuscripcionService.EstadoAcceso.VENCIDO) {
-                        if (!esLecturaSegura(req)) {
+                        if (!esLecturaSegura(req) && !esRutaDeRenovacion(req)) {
                             res.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             res.setContentType("application/json");
                             res.getWriter().write("{\"error\":\"La suscripción de tu barbería venció. Renová tu plan para continuar.\",\"code\":\"SUBSCRIPTION_EXPIRED\"}");
@@ -105,6 +105,12 @@ public class JwtFilter extends OncePerRequestFilter {
     private boolean esLecturaSegura(HttpServletRequest req) {
         String method = req.getMethod();
         return "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
+    }
+
+    private boolean esRutaDeRenovacion(HttpServletRequest req) {
+        String uri = org.springframework.web.util.UrlPathHelper.defaultInstance
+            .getPathWithinApplication(req);
+        return "/api/registro/renovar".equals(uri);
     }
 
     private static final java.util.Set<String> RECURSOS_PUBLICOS = java.util.Set.of(

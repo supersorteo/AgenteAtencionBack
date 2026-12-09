@@ -118,4 +118,8 @@ public class NegocioConfig {
     @Transient
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private String planNombre;
+
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Boolean modoLectura;
 }

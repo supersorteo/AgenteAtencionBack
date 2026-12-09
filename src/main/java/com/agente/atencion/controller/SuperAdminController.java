@@ -343,7 +343,7 @@ public class SuperAdminController {
         return ResponseEntity.ok(Map.of("eliminado", codigo));
     }
 
-    record ActualizarSuscripcionRequest(java.time.LocalDate fechaVencimiento, TipoCodigo tipoPlan) {}
+    record ActualizarSuscripcionRequest(java.time.LocalDate fechaVencimiento, TipoCodigo tipoPlan, java.time.LocalDate fechaRegistro) {}
 
     @PatchMapping("/tenants/{slug}/suscripcion")
     public ResponseEntity<?> actualizarSuscripcion(
@@ -353,7 +353,7 @@ public class SuperAdminController {
             return ResponseEntity.badRequest().body(Map.of("error", "fechaVencimiento y tipoPlan son requeridos."));
         return tenantRepo.findById(slug)
             .map(existente -> {
-                Tenant t = suscripcionService.fijar(slug, req.fechaVencimiento(), req.tipoPlan());
+                Tenant t = suscripcionService.fijar(slug, req.fechaVencimiento(), req.tipoPlan(), req.fechaRegistro());
                 String adminUsername = usuarioRepo.findByTenantIdAndActivoTrue(slug).stream()
                     .filter(u -> "ADMIN".equals(u.getRol()))
                     .map(u -> u.getUsername())

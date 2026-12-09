@@ -36,7 +36,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/error").permitAll()
                 // Siempre públicos
-                .requestMatchers(HttpMethod.POST, "/api/registro").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/registro", "/api/registro/renovar").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/plan-precios").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/demo/credenciales").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/demo/barbero-credenciales/**").permitAll()

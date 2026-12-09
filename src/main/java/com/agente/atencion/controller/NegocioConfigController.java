@@ -58,7 +58,7 @@ public class NegocioConfigController {
                         c.setDiasTotalesPeriodo(diasTotal);
                         if (tenant.getFechaVencimientoSuscripcion() != null) {
                             long dias = ChronoUnit.DAYS.between(LocalDate.now(), tenant.getFechaVencimientoSuscripcion());
-                            c.setDiasRestantes((int) Math.max(0, dias));
+                            c.setDiasRestantes((int) dias); // negativo = ya venció
                         }
                         return ResponseEntity.ok((Object) c);
                     })

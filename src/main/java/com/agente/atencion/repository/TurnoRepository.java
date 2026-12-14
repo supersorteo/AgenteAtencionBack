@@ -6,6 +6,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface TurnoRepository extends JpaRepository<Turno, Long> {
+    java.util.List<Turno> findByFechaBetweenAndEstadoAndEmailIsNotNull(
+        java.time.LocalDate desde, java.time.LocalDate hasta, String estado);
+
     List<Turno> findByTenantIdAndFecha(String tenantId, LocalDate fecha);
     List<Turno> findByTenantIdOrderByFechaAscHoraAsc(String tenantId);
     List<Turno> findByBarberoIdAndFecha(Long barberoId, LocalDate fecha);

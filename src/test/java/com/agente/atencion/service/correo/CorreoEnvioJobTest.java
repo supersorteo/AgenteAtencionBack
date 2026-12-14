@@ -9,6 +9,7 @@ import com.agente.atencion.repository.CorreoRepository;
 import com.agente.atencion.repository.PagoRepository;
 import com.agente.atencion.repository.TenantRepository;
 import com.agente.atencion.repository.TurnoRepository;
+import com.agente.atencion.service.TenantClockService;
 import com.agente.atencion.entity.Tenant;
 import com.agente.atencion.entity.Turno;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,13 +46,14 @@ class CorreoEnvioJobTest {
     @Mock EnviadorCorreo enviador;
     @Mock TurnoRepository turnos;
     @Mock TenantRepository tenants;
+    @Mock TenantClockService relojes;
 
     private CorreoEnvioJob job;
 
     @BeforeEach
     void preparar() {
         Clock reloj = Clock.fixed(Instant.parse("2026-12-14T12:00:00Z"), ZoneOffset.UTC);
-        job = new CorreoEnvioJob(correos, pagos, turnos, tenants, enviador, reloj);
+        job = new CorreoEnvioJob(correos, pagos, turnos, tenants, relojes, enviador, reloj);
     }
 
     @Test
@@ -149,6 +151,23 @@ class CorreoEnvioJobTest {
         assertThat(correo.getEstado()).isEqualTo(EstadoCorreo.CANCELADO);
     }
 
+    @Test
+    void unTurnoQueYaPasoNoSeAvisa() {
+        Correo correo = confirmacion();
+        correo.setTipo(TipoCorreo.RECORDATORIO_TURNO);
+        Turno turno = new Turno();
+        turno.setTenantId("sur");
+        turno.setFecha(LocalDate.of(2026, 12, 13));
+        turno.setHora("10:00");
+        when(turnos.findById(7L)).thenReturn(Optional.of(turno));
+        when(relojes.clockFor("sur")).thenReturn(Clock.system(ZoneOffset.UTC));
+
+        job.enviarPendientes();
+
+        verify(enviador, never()).enviar(anyString(), anyString(), anyString());
+        assertThat(correo.getEstado()).isEqualTo(EstadoCorreo.CANCELADO);
+    }
+
     private Correo confirmacion() {
         Correo correo = pendiente("7", "a@correo.com");
         correo.setTipo(TipoCorreo.CONFIRMACION_TURNO);
@@ -164,6 +183,9 @@ class CorreoEnvioJobTest {
         turno.setHora("10:00");
         turno.setEstado(estado);
         when(turnos.findById(7L)).thenReturn(Optional.of(turno));
+        if (!"CANCELADO".equals(estado)) {
+            when(relojes.clockFor("sur")).thenReturn(Clock.system(ZoneOffset.UTC));
+        }
     }
 
     private void falla(String destinatario) {

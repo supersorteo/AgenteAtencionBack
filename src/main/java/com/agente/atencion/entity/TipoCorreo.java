@@ -1,5 +1,5 @@
 package com.agente.atencion.entity;
 
 public enum TipoCorreo {
-    CODIGO_ACCESO, CONFIRMACION_TURNO
+    CODIGO_ACCESO, CONFIRMACION_TURNO, RECORDATORIO_TURNO
 }

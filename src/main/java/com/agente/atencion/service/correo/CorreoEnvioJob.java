@@ -8,6 +8,7 @@ import com.agente.atencion.repository.CorreoRepository;
 import com.agente.atencion.repository.PagoRepository;
 import com.agente.atencion.repository.TenantRepository;
 import com.agente.atencion.repository.TurnoRepository;
+import com.agente.atencion.service.TenantClockService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
@@ -36,21 +38,23 @@ public class CorreoEnvioJob {
     private final PagoRepository pagos;
     private final TurnoRepository turnos;
     private final TenantRepository tenants;
+    private final TenantClockService relojes;
     private final EnviadorCorreo enviador;
     private final Clock reloj;
 
     @Autowired
     public CorreoEnvioJob(CorreoRepository correos, PagoRepository pagos, TurnoRepository turnos,
-                          TenantRepository tenants, EnviadorCorreo enviador) {
-        this(correos, pagos, turnos, tenants, enviador, Clock.systemDefaultZone());
+                          TenantRepository tenants, TenantClockService relojes, EnviadorCorreo enviador) {
+        this(correos, pagos, turnos, tenants, relojes, enviador, Clock.systemDefaultZone());
     }
 
     CorreoEnvioJob(CorreoRepository correos, PagoRepository pagos, TurnoRepository turnos,
-                   TenantRepository tenants, EnviadorCorreo enviador, Clock reloj) {
+                   TenantRepository tenants, TenantClockService relojes, EnviadorCorreo enviador, Clock reloj) {
         this.correos = correos;
         this.pagos = pagos;
         this.turnos = turnos;
         this.tenants = tenants;
+        this.relojes = relojes;
         this.enviador = enviador;
         this.reloj = reloj;
     }
@@ -91,17 +95,25 @@ public class CorreoEnvioJob {
                 .filter(pago -> pago.getEstado() == EstadoPago.APROBADO)
                 .map(pago -> new Mensaje("Tu código de acceso a Corteo",
                     "Gracias por tu compra. Tu código de acceso es: " + pago.getCodigoGenerado()));
-            case CONFIRMACION_TURNO -> turnos.findById(Long.valueOf(correo.getReferencia()))
-                .filter(turno -> !"CANCELADO".equals(turno.getEstado()))
-                .map(this::confirmacion);
+            case CONFIRMACION_TURNO -> turnoVigente(correo)
+                .map(turno -> avisoDeTurno(turno, "Turno confirmado en ", "Tu turno quedó reservado."));
+            case RECORDATORIO_TURNO -> turnoVigente(correo)
+                .map(turno -> avisoDeTurno(turno, "Recordatorio de tu turno en ", "Te recordamos tu turno."));
         };
     }
 
+    private Optional<Turno> turnoVigente(Correo correo) {
+        return turnos.findById(Long.valueOf(correo.getReferencia()))
+            .filter(turno -> !"CANCELADO".equals(turno.getEstado()))
+            .filter(turno -> turno.getFecha().atTime(LocalTime.parse(turno.getHora()))
+                .atZone(relojes.clockFor(turno.getTenantId()).getZone()).toInstant().isAfter(reloj.instant()));
+    }
+
     // Sin el nombre del cliente ni otro texto que escriba quien reserva
-    private Mensaje confirmacion(Turno turno) {
+    private Mensaje avisoDeTurno(Turno turno, String asunto, String saludo) {
         String negocio = tenants.findById(turno.getTenantId()).map(t -> t.getNombre()).orElse("tu barbería");
-        return new Mensaje("Turno confirmado en " + negocio,
-            "Tu turno quedó reservado.\n\nNegocio: " + negocio
+        return new Mensaje(asunto + negocio,
+            saludo + "\n\nNegocio: " + negocio
                 + "\nServicio: " + turno.getServicio()
                 + "\nFecha: " + turno.getFecha().format(DIA)
                 + "\nHora: " + turno.getHora()

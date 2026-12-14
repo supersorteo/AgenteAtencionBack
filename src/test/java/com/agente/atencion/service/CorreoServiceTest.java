@@ -44,6 +44,24 @@ class CorreoServiceTest {
         verify(correos, never()).save(any());
     }
 
+    @Test
+    void recordatorio_soloSiElTurnoTuvoConfirmacion() {
+        service.encolarRecordatorio(7L, "a@correo.com");
+
+        verify(correos, never()).save(any());
+    }
+
+    @Test
+    void recordatorio_seEncolaUnaSolaVez() {
+        when(correos.existsByTipoAndReferencia(TipoCorreo.CONFIRMACION_TURNO, "7")).thenReturn(true);
+        when(correos.existsByTipoAndReferencia(TipoCorreo.RECORDATORIO_TURNO, "7")).thenReturn(false, true);
+
+        service.encolarRecordatorio(7L, "a@correo.com");
+        service.encolarRecordatorio(7L, "a@correo.com");
+
+        verify(correos).save(any());
+    }
+
     private void yaTiene(long cantidad) {
         when(correos.countByDestinatarioAndTipoAndCreadoAtAfter(
             eq("a@correo.com"), eq(TipoCorreo.CONFIRMACION_TURNO), any())).thenReturn(cantidad);

@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface CorreoRepository extends JpaRepository<Correo, Long> {
+    boolean existsByTipoAndReferencia(TipoCorreo tipo, String referencia);
     long countByDestinatarioAndTipoAndCreadoAtAfter(String destinatario, TipoCorreo tipo, LocalDateTime desde);
     List<Correo> findTop20ByEstadoAndProximoIntentoAtLessThanEqualOrderByProximoIntentoAt(EstadoCorreo estado, LocalDateTime hasta);
 }

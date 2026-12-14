@@ -36,6 +36,16 @@ public class CorreoService {
         encolar(TipoCorreo.CONFIRMACION_TURNO, String.valueOf(turnoId), destinatario);
     }
 
+    // Exigir la confirmación previa hereda el tope diario y la exclusión de la demo
+    @Transactional
+    public void encolarRecordatorio(Long turnoId, String destinatario) {
+        String referencia = String.valueOf(turnoId);
+        if (correos.existsByTipoAndReferencia(TipoCorreo.CONFIRMACION_TURNO, referencia)
+                && !correos.existsByTipoAndReferencia(TipoCorreo.RECORDATORIO_TURNO, referencia)) {
+            encolar(TipoCorreo.RECORDATORIO_TURNO, referencia, destinatario);
+        }
+    }
+
     // MANDATORY: el correo se guarda junto con lo que lo origina, o no se guarda ninguno de los dos
     @Transactional(propagation = Propagation.MANDATORY)
     public void encolar(TipoCorreo tipo, String referencia, String destinatario) {

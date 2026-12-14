@@ -54,7 +54,7 @@ class PayPalPagoControllerTest {
 
     @Test
     void crearOrden_devuelveReferenciaYUrlDeAprobacion() throws Exception {
-        when(payPalService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x"))
+        when(payPalService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x", null))
             .thenReturn(new PayPalService.CheckoutCreado("ref-1", "https://paypal.test/pay"));
 
         mvc.perform(post("/api/pagos/paypal/orden").contentType(MediaType.APPLICATION_JSON)
@@ -74,7 +74,7 @@ class PayPalPagoControllerTest {
 
     @Test
     void crearOrden_pasarelaDeshabilitada_503() throws Exception {
-        when(payPalService.iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null))
+        when(payPalService.iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null, null))
             .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "no disponible"));
 
         mvc.perform(post("/api/pagos/paypal/orden").contentType(MediaType.APPLICATION_JSON)

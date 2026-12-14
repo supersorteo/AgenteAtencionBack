@@ -57,7 +57,7 @@ class PagoControllerTest {
 
     @Test
     void crearOrden_devuelveReferenciaYUrlDeCheckout() throws Exception {
-        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x"))
+        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x", null))
             .thenReturn(new MercadoPagoService.CheckoutCreado("ref-1", "https://mp.test/c"));
 
         mvc.perform(post("/api/pagos/mercadopago/orden").contentType(MediaType.APPLICATION_JSON)
@@ -69,14 +69,23 @@ class PagoControllerTest {
 
     @Test
     void crearOrden_tenantEnBlancoSeTrataComoAltaNueva() throws Exception {
-        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null))
+        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null, null))
             .thenReturn(new MercadoPagoService.CheckoutCreado("ref-2", "https://mp.test/c"));
 
         mvc.perform(post("/api/pagos/mercadopago/orden").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"plan\":\"PLAN_EMPRENDEDOR\",\"tenantId\":\"  \"}"))
             .andExpect(status().isOk());
 
-        verify(mercadoPagoService).iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null);
+        verify(mercadoPagoService).iniciarCheckout(TipoCodigo.PLAN_EMPRENDEDOR, null, null);
+    }
+
+    @Test
+    void crearOrden_emailMalFormado_400() throws Exception {
+        mvc.perform(post("/api/pagos/mercadopago/orden").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan\":\"PLAN_PROFESIONAL\",\"email\":\"sin-arroba\"}"))
+            .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(mercadoPagoService);
     }
 
     @Test
@@ -92,7 +101,7 @@ class PagoControllerTest {
 
     @Test
     void crearOrden_pasarelaDeshabilitada_503() throws Exception {
-        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null))
+        when(mercadoPagoService.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null, null))
             .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "no disponible"));
 
         mvc.perform(post("/api/pagos/mercadopago/orden").contentType(MediaType.APPLICATION_JSON)

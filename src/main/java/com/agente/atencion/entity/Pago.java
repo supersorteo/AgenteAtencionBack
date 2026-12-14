@@ -41,6 +41,9 @@ public class Pago {
     @Column(nullable = false, length = 20)
     private EstadoPago estado = EstadoPago.PENDIENTE;
 
+    @Column(length = 120)
+    private String email;
+
     @Column(name = "codigo_generado")
     private String codigoGenerado;
 

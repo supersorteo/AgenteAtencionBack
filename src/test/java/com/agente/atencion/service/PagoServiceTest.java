@@ -89,7 +89,7 @@ class PagoServiceTest {
         when(planPrecioRepo.findById(TipoCodigo.PLAN_PROFESIONAL)).thenReturn(Optional.of(precios));
         when(pagoRepo.save(any(Pago.class))).thenAnswer(i -> i.getArgument(0));
 
-        Pago p = service.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_PROFESIONAL, null);
+        Pago p = service.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_PROFESIONAL, null, "cliente@correo.com");
 
         assertEquals(new BigDecimal("60000.00"), p.getMonto());
         assertEquals("ARS", p.getMoneda());
@@ -99,11 +99,29 @@ class PagoServiceTest {
     }
 
     @Test
+    void crearOrden_altaNuevaSinEmail_400() {
+        var error = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, null, "  "));
+
+        assertEquals(400, error.getStatusCode().value());
+    }
+
+    @Test
+    void crearOrden_guardaElEmailNormalizado() {
+        when(planPrecioRepo.findById(TipoCodigo.PLAN_PROFESIONAL)).thenReturn(Optional.of(precios));
+        when(pagoRepo.save(any(Pago.class))).thenAnswer(i -> i.getArgument(0));
+
+        Pago p = service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, null, " Cliente@Correo.COM ");
+
+        assertEquals("cliente@correo.com", p.getEmail());
+    }
+
+    @Test
     void crearOrden_paypal_cobraPrecioUsd() {
         when(planPrecioRepo.findById(TipoCodigo.PLAN_PROFESIONAL)).thenReturn(Optional.of(precios));
         when(pagoRepo.save(any(Pago.class))).thenAnswer(i -> i.getArgument(0));
 
-        Pago p = service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, null);
+        Pago p = service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, null, "cliente@correo.com");
 
         assertEquals(new BigDecimal("50.00"), p.getMonto());
         assertEquals("USD", p.getMoneda());
@@ -115,7 +133,7 @@ class PagoServiceTest {
         when(planPrecioRepo.findById(TipoCodigo.PLAN_PROFESIONAL)).thenReturn(Optional.of(precios));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_PROFESIONAL, null));
+            () -> service.crearOrden(ProveedorPago.MERCADOPAGO, TipoCodigo.PLAN_PROFESIONAL, null, "cliente@correo.com"));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(pagoRepo, never()).save(any());
@@ -124,7 +142,7 @@ class PagoServiceTest {
     @Test
     void crearOrden_renovacionDeLaDemo_400() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, SuscripcionService.DEMO_SLUG));
+            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, SuscripcionService.DEMO_SLUG, null));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 
@@ -132,7 +150,7 @@ class PagoServiceTest {
     void crearOrden_tenantInexistente_404() {
         when(tenantRepo.findById("x")).thenReturn(Optional.empty());
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "x"));
+            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "x", null));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
@@ -140,7 +158,7 @@ class PagoServiceTest {
     void crearOrden_tenantDesactivado_403() {
         when(tenantRepo.findById("x")).thenReturn(Optional.of(tenant("x", false)));
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "x"));
+            () -> service.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "x", null));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 

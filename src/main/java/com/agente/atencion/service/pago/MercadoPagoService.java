@@ -38,12 +38,12 @@ public class MercadoPagoService {
         this.eventos = eventos;
     }
 
-    public CheckoutCreado iniciarCheckout(TipoCodigo plan, String tenantId) {
+    public CheckoutCreado iniciarCheckout(TipoCodigo plan, String tenantId, String email) {
         exigirHabilitado();
         if (!props.credencialesCargadas()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Los pagos con Mercado Pago no están disponibles.");
         }
-        Pago pago = pagoService.crearOrden(ProveedorPago.MERCADOPAGO, plan, tenantId);
+        Pago pago = pagoService.crearOrden(ProveedorPago.MERCADOPAGO, plan, tenantId, email);
         String url = client.crearPreferencia(pago, titulo(plan));
         return new CheckoutCreado(pago.getReferencia(), url);
     }

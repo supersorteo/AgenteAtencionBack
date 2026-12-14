@@ -6,6 +6,7 @@ import com.agente.atencion.entity.TipoCodigo;
 import com.agente.atencion.service.PagoService;
 import com.agente.atencion.service.pago.MercadoPagoService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +25,8 @@ import java.math.BigDecimal;
 @RequestMapping("/api/pagos")
 public class PagoController {
 
-    record CrearOrdenRequest(@NotNull TipoCodigo plan, @Size(max = 100) String tenantId) {}
+    record CrearOrdenRequest(@NotNull TipoCodigo plan, @Size(max = 100) String tenantId,
+                             @Email @Size(max = 120) String email) {}
 
     record CheckoutResponse(String referencia, String checkoutUrl) {}
 
@@ -41,7 +43,8 @@ public class PagoController {
 
     @PostMapping("/mercadopago/orden")
     public CheckoutResponse crearOrdenMercadoPago(@Valid @RequestBody CrearOrdenRequest request) {
-        var checkout = mercadoPagoService.iniciarCheckout(request.plan(), blankANull(request.tenantId()));
+        var checkout = mercadoPagoService.iniciarCheckout(request.plan(), blankANull(request.tenantId()),
+            blankANull(request.email()));
         return new CheckoutResponse(checkout.referencia(), checkout.checkoutUrl());
     }
 

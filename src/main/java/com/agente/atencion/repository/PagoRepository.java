@@ -18,6 +18,10 @@ public interface PagoRepository extends JpaRepository<Pago, Long>, PagoRelectura
 
     List<Pago> findByTenantIdOrderByCreadoAtDesc(String tenantId);
 
+    List<Pago> findTop100ByOrderByCreadoAtDesc();
+
+    List<Pago> findTop100ByEmailContainingIgnoreCaseOrderByCreadoAtDesc(String email);
+
     Optional<Pago> findFirstByProveedorAndPayloadContaining(ProveedorPago proveedor, String fragmento);
 
     List<Pago> findTop50ByEstadoAndCreadoAtBetweenOrderByCreadoAtDesc(

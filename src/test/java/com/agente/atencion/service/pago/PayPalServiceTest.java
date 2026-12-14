@@ -83,13 +83,13 @@ class PayPalServiceTest {
     @Test
     void iniciarCheckout_creaLaOrdenConUrlsDeRetornoYGuardaElIdDePayPal() {
         Pago pago = orden(ProveedorPago.PAYPAL, null);
-        when(pagoService.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "barber-x")).thenReturn(pago);
+        when(pagoService.crearOrden(ProveedorPago.PAYPAL, TipoCodigo.PLAN_PROFESIONAL, "barber-x", null)).thenReturn(pago);
         when(client.crearOrden(pago, "Corteo - Suscripción 1 mes",
             "https://app.test/pago/resultado?ref=ref-1",
             "https://app.test/pago/resultado?ref=ref-1&cancelado=1"))
             .thenReturn(new PayPalClient.OrdenCreada("ORD12345", "https://paypal.test/pay"));
 
-        var checkout = service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x");
+        var checkout = service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, "barber-x", null);
 
         assertEquals("ref-1", checkout.referencia());
         assertEquals("https://paypal.test/pay", checkout.checkoutUrl());
@@ -100,11 +100,11 @@ class PayPalServiceTest {
     void iniciarCheckout_deshabilitadoOSinCredenciales_503SinCrearOrden() {
         service = new PayPalService(props(false, "cid", "secret", "WH-1"), client, pagoService, new WebhookEventoService(null));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
-            assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null)).getStatusCode());
+            assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null, null)).getStatusCode());
 
         service = new PayPalService(props(true, "", "secret", "WH-1"), client, pagoService, new WebhookEventoService(null));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
-            assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null)).getStatusCode());
+            assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null, null)).getStatusCode());
 
         verifyNoInteractions(client, pagoService);
     }

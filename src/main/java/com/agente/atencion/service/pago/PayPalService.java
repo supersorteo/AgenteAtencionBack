@@ -45,12 +45,12 @@ public class PayPalService {
         this.eventos = eventos;
     }
 
-    public CheckoutCreado iniciarCheckout(TipoCodigo plan, String tenantId) {
+    public CheckoutCreado iniciarCheckout(TipoCodigo plan, String tenantId, String email) {
         exigirHabilitado();
         if (!props.credencialesCargadas()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Los pagos con PayPal no están disponibles.");
         }
-        Pago pago = pagoService.crearOrden(ProveedorPago.PAYPAL, plan, tenantId);
+        Pago pago = pagoService.crearOrden(ProveedorPago.PAYPAL, plan, tenantId, email);
         String ref = URLEncoder.encode(pago.getReferencia(), StandardCharsets.UTF_8);
         PayPalClient.OrdenCreada orden = client.crearOrden(pago, titulo(plan),
             conParametros(props.successUrl(), "ref=" + ref),

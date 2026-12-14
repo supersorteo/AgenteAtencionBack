@@ -23,7 +23,8 @@ public class PayPalPagoController {
 
     @PostMapping("/paypal/orden")
     public PagoController.CheckoutResponse crearOrden(@Valid @RequestBody PagoController.CrearOrdenRequest request) {
-        var checkout = payPalService.iniciarCheckout(request.plan(), PagoController.blankANull(request.tenantId()));
+        var checkout = payPalService.iniciarCheckout(request.plan(), PagoController.blankANull(request.tenantId()),
+            PagoController.blankANull(request.email()));
         return new PagoController.CheckoutResponse(checkout.referencia(), checkout.checkoutUrl());
     }
 

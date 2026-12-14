@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -51,8 +52,11 @@ public class PagoService {
     }
 
     @Transactional
-    public Pago crearOrden(ProveedorPago proveedor, TipoCodigo plan, String tenantId) {
+    public Pago crearOrden(ProveedorPago proveedor, TipoCodigo plan, String tenantId, String email) {
         if (tenantId != null) validarTenantRenovable(tenantId);
+        else if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresá un email para poder entregarte el código.");
+        }
 
         PlanPrecio precio = planPrecioRepo.findById(plan)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "El plan no existe."));
@@ -65,6 +69,7 @@ public class PagoService {
         Pago pago = new Pago();
         pago.setReferencia(UUID.randomUUID().toString());
         pago.setTenantId(tenantId);
+        if (tenantId == null) pago.setEmail(email.trim().toLowerCase(Locale.ROOT));
         pago.setProveedor(proveedor);
         pago.setTipoPlan(plan);
         pago.setMonto(monto);

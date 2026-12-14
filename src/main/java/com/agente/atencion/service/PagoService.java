@@ -73,8 +73,7 @@ public class PagoService {
     @Transactional
     public Pago confirmarAprobado(String referencia, String externalId, BigDecimal montoPagado,
                                   String monedaPagada, String payload) {
-        Pago pago = pagoRepo.bloquearPorReferencia(referencia)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Orden de pago no encontrada."));
+        Pago pago = bloquear(referencia);
 
         if (!CONFIRMABLES.contains(pago.getEstado())) return pago;
 
@@ -106,8 +105,7 @@ public class PagoService {
 
     @Transactional
     public Pago marcarRechazado(String referencia, String externalId, String payload) {
-        Pago pago = pagoRepo.bloquearPorReferencia(referencia)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Orden de pago no encontrada."));
+        Pago pago = bloquear(referencia);
         if (pago.getEstado() != EstadoPago.PENDIENTE) return pago;
         pago.setEstado(EstadoPago.RECHAZADO);
         pago.setPayload(payload);
@@ -120,8 +118,7 @@ public class PagoService {
 
     @Transactional
     public Pago asociarExternalId(String referencia, String externalId) {
-        Pago pago = pagoRepo.bloquearPorReferencia(referencia)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Orden de pago no encontrada."));
+        Pago pago = bloquear(referencia);
         pago.setExternalId(externalId);
         return pagoRepo.save(pago);
     }
@@ -135,6 +132,14 @@ public class PagoService {
     public Pago obtenerPorReferencia(String referencia) {
         return pagoRepo.findByReferencia(referencia)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Orden de pago no encontrada."));
+    }
+
+    private Pago bloquear(String referencia) {
+        Pago pago = pagoRepo.bloquearPorReferencia(referencia)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Orden de pago no encontrada."));
+        // Con la fila ya bloqueada: la petición pudo haberla leído antes y Hibernate devolvería esa copia vieja
+        pagoRepo.releer(pago);
+        return pago;
     }
 
     private void validarTenantRenovable(String tenantId) {

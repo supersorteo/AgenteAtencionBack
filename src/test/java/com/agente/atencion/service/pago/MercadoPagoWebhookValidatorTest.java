@@ -39,6 +39,14 @@ class MercadoPagoWebhookValidatorTest {
         assertTrue(validator.esValida(cabecera(v1), "req-1", "ABC123", SECRET));
     }
 
+    // Decisión: no se rechaza por antigüedad. Un reintento legítimo puede llegar tarde y la idempotencia cubre la repetición
+    @Test
+    void firmaAutenticaPeroAntigua_seAcepta() throws Exception {
+        String haceAnios = "1000000000";
+        String v1 = hmac(SECRET, "id:123456;request-id:req-1;ts:" + haceAnios + ";");
+        assertTrue(validator.esValida("ts=" + haceAnios + ",v1=" + v1, "req-1", "123456", SECRET));
+    }
+
     @Test
     void sinRequestId_seOmiteDelManifest() throws Exception {
         String v1 = hmac(SECRET, "id:123456;ts:" + TS + ";");

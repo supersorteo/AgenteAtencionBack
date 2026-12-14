@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
-public interface PagoRepository extends JpaRepository<Pago, Long> {
+public interface PagoRepository extends JpaRepository<Pago, Long>, PagoRelectura {
     Optional<Pago> findByReferencia(String referencia);
 
     Optional<Pago> findByProveedorAndExternalId(ProveedorPago proveedor, String externalId);

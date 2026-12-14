@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -25,6 +26,7 @@ public class TurnoService {
     @Autowired private TenantClockService tenantClockService;
     @Autowired private TenantConfigService tenantConfigService;
     @Autowired private DisponibilidadCache disponibilidadCache;
+    @Autowired private CorreoService correoService;
 
     @Transactional
     public Turno crear(String tenantId, TurnoCrearRequest request) {
@@ -42,6 +44,9 @@ public class TurnoService {
         turno.setHora(request.hora());
         turno.setPaciente(request.paciente());
         turno.setTelefono(request.telefono());
+        if (request.email() != null && !request.email().isBlank()) {
+            turno.setEmail(request.email().trim().toLowerCase(Locale.ROOT));
+        }
         turno.setEstado("RESERVADO");
 
         if (barberoRepository.bloquearParaReserva(tenantId, turno.getBarberoId()).isEmpty()) {
@@ -64,6 +69,10 @@ public class TurnoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario ya no está disponible. Por favor elegí otro.");
         }
         disponibilidadCache.evictTenant(tenantId);
+        // La demo es pública: con ella cualquiera podría mandar correos a terceros
+        if (guardado.getEmail() != null && !SuscripcionService.DEMO_SLUG.equals(tenantId)) {
+            correoService.encolarConfirmacionTurno(guardado.getId(), guardado.getEmail());
+        }
         return guardado;
     }
 

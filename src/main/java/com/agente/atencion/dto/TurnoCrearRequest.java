@@ -1,5 +1,6 @@
 package com.agente.atencion.dto;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -13,5 +14,6 @@ public record TurnoCrearRequest(
     @NotNull LocalDate fecha,
     @NotBlank @Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d$", message = "formato HH:mm") String hora,
     @NotBlank @Size(max = 100) String paciente,
-    @Size(max = 30) String telefono
+    @Size(max = 30) String telefono,
+    @Email @Size(max = 120) String email
 ) {}

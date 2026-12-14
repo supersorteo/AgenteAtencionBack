@@ -3,9 +3,11 @@ package com.agente.atencion.service.correo;
 import com.agente.atencion.entity.Correo;
 import com.agente.atencion.entity.EstadoCorreo;
 import com.agente.atencion.entity.EstadoPago;
-import com.agente.atencion.entity.Pago;
+import com.agente.atencion.entity.Turno;
 import com.agente.atencion.repository.CorreoRepository;
 import com.agente.atencion.repository.PagoRepository;
+import com.agente.atencion.repository.TenantRepository;
+import com.agente.atencion.repository.TurnoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +18,9 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @ConditionalOnProperty(name = "app.correo.enabled", havingValue = "true")
@@ -27,18 +31,26 @@ public class CorreoEnvioJob {
         Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofHours(2));
 
     private final CorreoRepository correos;
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
     private final PagoRepository pagos;
+    private final TurnoRepository turnos;
+    private final TenantRepository tenants;
     private final EnviadorCorreo enviador;
     private final Clock reloj;
 
     @Autowired
-    public CorreoEnvioJob(CorreoRepository correos, PagoRepository pagos, EnviadorCorreo enviador) {
-        this(correos, pagos, enviador, Clock.systemDefaultZone());
+    public CorreoEnvioJob(CorreoRepository correos, PagoRepository pagos, TurnoRepository turnos,
+                          TenantRepository tenants, EnviadorCorreo enviador) {
+        this(correos, pagos, turnos, tenants, enviador, Clock.systemDefaultZone());
     }
 
-    CorreoEnvioJob(CorreoRepository correos, PagoRepository pagos, EnviadorCorreo enviador, Clock reloj) {
+    CorreoEnvioJob(CorreoRepository correos, PagoRepository pagos, TurnoRepository turnos,
+                   TenantRepository tenants, EnviadorCorreo enviador, Clock reloj) {
         this.correos = correos;
         this.pagos = pagos;
+        this.turnos = turnos;
+        this.tenants = tenants;
         this.enviador = enviador;
         this.reloj = reloj;
     }
@@ -55,12 +67,11 @@ public class CorreoEnvioJob {
 
     private void procesar(Correo correo) {
         try {
-            Pago pago = pagos.findByReferencia(correo.getReferencia()).orElse(null);
-            if (pago == null || pago.getEstado() != EstadoPago.APROBADO) {
+            Optional<Mensaje> mensaje = armar(correo);
+            if (mensaje.isEmpty()) {
                 correo.setEstado(EstadoCorreo.CANCELADO);
             } else {
-                enviador.enviar(correo.getDestinatario(), "Tu código de acceso a Corteo",
-                    "Gracias por tu compra. Tu código de acceso es: " + pago.getCodigoGenerado());
+                enviador.enviar(correo.getDestinatario(), mensaje.get().asunto(), mensaje.get().cuerpo());
                 correo.setEstado(EstadoCorreo.ENVIADO);
                 correo.setEnviadoAt(LocalDateTime.now(reloj));
                 correo.setError(null);
@@ -69,6 +80,32 @@ public class CorreoEnvioJob {
             anotarFallo(correo, e);
         }
         correos.save(correo);
+    }
+
+    private record Mensaje(String asunto, String cuerpo) {}
+
+    // Se arma al enviar: vacío significa que lo que originó el correo ya no vale
+    private Optional<Mensaje> armar(Correo correo) {
+        return switch (correo.getTipo()) {
+            case CODIGO_ACCESO -> pagos.findByReferencia(correo.getReferencia())
+                .filter(pago -> pago.getEstado() == EstadoPago.APROBADO)
+                .map(pago -> new Mensaje("Tu código de acceso a Corteo",
+                    "Gracias por tu compra. Tu código de acceso es: " + pago.getCodigoGenerado()));
+            case CONFIRMACION_TURNO -> turnos.findById(Long.valueOf(correo.getReferencia()))
+                .filter(turno -> !"CANCELADO".equals(turno.getEstado()))
+                .map(this::confirmacion);
+        };
+    }
+
+    // Sin el nombre del cliente ni otro texto que escriba quien reserva
+    private Mensaje confirmacion(Turno turno) {
+        String negocio = tenants.findById(turno.getTenantId()).map(t -> t.getNombre()).orElse("tu barbería");
+        return new Mensaje("Turno confirmado en " + negocio,
+            "Tu turno quedó reservado.\n\nNegocio: " + negocio
+                + "\nServicio: " + turno.getServicio()
+                + "\nFecha: " + turno.getFecha().format(DIA)
+                + "\nHora: " + turno.getHora()
+                + "\n\nSi no hiciste esta reserva, podés ignorar este mensaje.");
     }
 
     private void anotarFallo(Correo correo, RuntimeException e) {

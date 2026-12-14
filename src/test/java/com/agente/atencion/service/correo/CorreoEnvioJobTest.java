@@ -7,6 +7,10 @@ import com.agente.atencion.entity.Pago;
 import com.agente.atencion.entity.TipoCorreo;
 import com.agente.atencion.repository.CorreoRepository;
 import com.agente.atencion.repository.PagoRepository;
+import com.agente.atencion.repository.TenantRepository;
+import com.agente.atencion.repository.TurnoRepository;
+import com.agente.atencion.entity.Tenant;
+import com.agente.atencion.entity.Turno;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -38,13 +43,15 @@ class CorreoEnvioJobTest {
     @Mock CorreoRepository correos;
     @Mock PagoRepository pagos;
     @Mock EnviadorCorreo enviador;
+    @Mock TurnoRepository turnos;
+    @Mock TenantRepository tenants;
 
     private CorreoEnvioJob job;
 
     @BeforeEach
     void preparar() {
         Clock reloj = Clock.fixed(Instant.parse("2026-12-14T12:00:00Z"), ZoneOffset.UTC);
-        job = new CorreoEnvioJob(correos, pagos, enviador, reloj);
+        job = new CorreoEnvioJob(correos, pagos, turnos, tenants, enviador, reloj);
     }
 
     @Test
@@ -112,6 +119,51 @@ class CorreoEnvioJobTest {
         job.enviarPendientes();
 
         assertThat(segundo.getEstado()).isEqualTo(EstadoCorreo.ENVIADO);
+    }
+
+    @Test
+    void confirmacionDeTurno_llevaNegocioServicioFechaYHoraPeroNoElNombreDelCliente() {
+        Correo correo = confirmacion();
+        turno("RESERVADO");
+        Tenant negocio = new Tenant();
+        negocio.setNombre("Barbería Sur");
+        when(tenants.findById("sur")).thenReturn(Optional.of(negocio));
+
+        job.enviarPendientes();
+
+        ArgumentCaptor<String> cuerpo = ArgumentCaptor.forClass(String.class);
+        verify(enviador).enviar(eq("a@correo.com"), anyString(), cuerpo.capture());
+        assertThat(cuerpo.getValue()).contains("Barbería Sur", "Corte", "20/12/2026", "10:00")
+            .doesNotContain("texto del cliente");
+        assertThat(correo.getEstado()).isEqualTo(EstadoCorreo.ENVIADO);
+    }
+
+    @Test
+    void unTurnoCanceladoNoSeConfirma() {
+        Correo correo = confirmacion();
+        turno("CANCELADO");
+
+        job.enviarPendientes();
+
+        verify(enviador, never()).enviar(anyString(), anyString(), anyString());
+        assertThat(correo.getEstado()).isEqualTo(EstadoCorreo.CANCELADO);
+    }
+
+    private Correo confirmacion() {
+        Correo correo = pendiente("7", "a@correo.com");
+        correo.setTipo(TipoCorreo.CONFIRMACION_TURNO);
+        return correo;
+    }
+
+    private void turno(String estado) {
+        Turno turno = new Turno();
+        turno.setTenantId("sur");
+        turno.setPaciente("texto del cliente");
+        turno.setServicio("Corte");
+        turno.setFecha(LocalDate.of(2026, 12, 20));
+        turno.setHora("10:00");
+        turno.setEstado(estado);
+        when(turnos.findById(7L)).thenReturn(Optional.of(turno));
     }
 
     private void falla(String destinatario) {

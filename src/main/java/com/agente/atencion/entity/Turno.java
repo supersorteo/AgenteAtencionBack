@@ -19,6 +19,7 @@ public class Turno {
     private String tenantId;
     private String paciente;
     private String telefono;
+    private String email;
     private String servicio;
     private Long barberoId;
     private LocalDate fecha;

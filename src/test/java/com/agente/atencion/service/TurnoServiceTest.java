@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,13 +42,14 @@ class TurnoServiceTest {
     @Mock TenantClockService tenantClockService;
     @Mock TenantConfigService tenantConfigService;
     @Mock DisponibilidadCache disponibilidadCache;
+    @Mock CorreoService correoService;
     @InjectMocks TurnoService service;
 
     private TurnoCrearRequest request;
 
     @BeforeEach
     void setUp() {
-        request = new TurnoCrearRequest(1L, "Corte", FECHA, "10:00", "Juan", "+59899111222");
+        request = new TurnoCrearRequest(1L, "Corte", FECHA, "10:00", "Juan", "+59899111222", null);
     }
 
     private Tenant tenant(boolean activo) {
@@ -67,6 +69,55 @@ class TurnoServiceTest {
         assertEquals(esperado, ex.getStatusCode());
         verify(turnoRepository, never()).save(any());
         return ex;
+    }
+
+    @Test
+    void conEmail_encolaLaConfirmacionEnMinusculas() {
+        reservaValida("mi-barberia");
+
+        service.crear("mi-barberia", conEmail(" Cliente@Correo.com "));
+
+        verify(correoService).encolarConfirmacionTurno(7L, "cliente@correo.com");
+    }
+
+    @Test
+    void sinEmail_noEncola() {
+        reservaValida("mi-barberia");
+
+        service.crear("mi-barberia", conEmail("   "));
+
+        verifyNoInteractions(correoService);
+    }
+
+    @Test
+    void laBarberiaDemo_noEnviaCorreos() {
+        reservaValida(TENANT);
+
+        service.crear(TENANT, conEmail("cliente@correo.com"));
+
+        verifyNoInteractions(correoService);
+    }
+
+    private TurnoCrearRequest conEmail(String email) {
+        return new TurnoCrearRequest(1L, "Corte", FECHA, "10:00", "Juan", "+59899111222", email);
+    }
+
+    private void reservaValida(String tenantId) {
+        Tenant t = tenant(true);
+        t.setId(tenantId);
+        when(tenantConfigService.getTenant(tenantId)).thenReturn(t);
+        when(tenantClockService.clockFor(tenantId)).thenReturn(
+            Clock.fixed(Instant.parse("2026-09-21T12:00:00Z"), ZoneId.of("America/Montevideo")));
+        when(barberoRepository.bloquearParaReserva(tenantId, 1L)).thenReturn(Optional.of(new Barbero()));
+        when(disponibilidadService.buscarDuracion(tenantId, "Corte")).thenReturn(OptionalInt.of(30));
+        when(disponibilidadService.slotValido(tenantId, 1L, FECHA, "10:00", 30)).thenReturn(true);
+        when(disponibilidadService.calcularHoraFin("10:00", 30)).thenReturn("10:30");
+        when(disponibilidadService.validar(1L, FECHA, "10:00", "10:30")).thenReturn(true);
+        when(turnoRepository.saveAndFlush(any())).thenAnswer(llamada -> {
+            Turno turno = llamada.getArgument(0);
+            turno.setId(7L);
+            return turno;
+        });
     }
 
     @Test

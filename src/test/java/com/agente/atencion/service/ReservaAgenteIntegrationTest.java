@@ -50,7 +50,8 @@ class ReservaAgenteIntegrationTest {
     @EnableJpaRepositories(basePackageClasses = TurnoRepository.class)
     @Import({ReservaAgenteService.class, DisponibilidadService.class, NegocioTools.class, TurnoController.class,
             com.agente.atencion.service.TurnoService.class, com.agente.atencion.service.TenantConfigService.class,
-            com.agente.atencion.service.DisponibilidadCache.class})
+            com.agente.atencion.service.DisponibilidadCache.class,
+            com.agente.atencion.service.CorreoService.class})
     static class Config {
         @Bean DataSource dataSource() {
             return new DriverManagerDataSource("jdbc:h2:mem:reservas-agente;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000", "sa", "");
@@ -206,7 +207,7 @@ class ReservaAgenteIntegrationTest {
             var formulario = executor.submit(() -> {
                 inicio.await();
                 var req = new com.agente.atencion.dto.TurnoCrearRequest(
-                    juan.getId(), "Corte clásico", FECHA, "10:00", "Otro cliente", "099999999");
+                    juan.getId(), "Corte clásico", FECHA, "10:00", "Otro cliente", "099999999", null);
                 try {
                     return controller.crear(TENANT, req).getStatusCode().is2xxSuccessful();
                 } catch (org.springframework.web.server.ResponseStatusException e) {

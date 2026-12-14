@@ -58,7 +58,7 @@ class ReembolsoPagoTest {
     @Configuration
     @EnableTransactionManagement
     @EnableJpaRepositories(basePackageClasses = PagoRepository.class)
-    @Import({PagoService.class, SuscripcionService.class, TenantConfigService.class, MercadoPagoService.class,
+    @Import({PagoService.class, com.agente.atencion.service.CorreoService.class, SuscripcionService.class, TenantConfigService.class, MercadoPagoService.class,
         PayPalService.class, MercadoPagoWebhookValidator.class, WebhookEventoService.class})
     static class Config {
         @Bean DataSource dataSource() {

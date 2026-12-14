@@ -7,6 +7,7 @@ import com.agente.atencion.entity.PlanPrecio;
 import com.agente.atencion.entity.ProveedorPago;
 import com.agente.atencion.entity.Tenant;
 import com.agente.atencion.entity.TipoCodigo;
+import com.agente.atencion.entity.TipoCorreo;
 import com.agente.atencion.repository.CodigoInvitacionRepository;
 import com.agente.atencion.repository.PagoRepository;
 import com.agente.atencion.repository.PlanPrecioRepository;
@@ -41,14 +42,17 @@ public class PagoService {
     private final TenantRepository tenantRepo;
     private final CodigoInvitacionRepository codigoRepo;
     private final SuscripcionService suscripcionService;
+    private final CorreoService correoService;
 
     public PagoService(PagoRepository pagoRepo, PlanPrecioRepository planPrecioRepo, TenantRepository tenantRepo,
-                       CodigoInvitacionRepository codigoRepo, SuscripcionService suscripcionService) {
+                       CodigoInvitacionRepository codigoRepo, SuscripcionService suscripcionService,
+                       CorreoService correoService) {
         this.pagoRepo = pagoRepo;
         this.planPrecioRepo = planPrecioRepo;
         this.tenantRepo = tenantRepo;
         this.codigoRepo = codigoRepo;
         this.suscripcionService = suscripcionService;
+        this.correoService = correoService;
     }
 
     @Transactional
@@ -106,6 +110,9 @@ public class PagoService {
             suscripcionService.extender(pago.getTenantId(), pago.getTipoPlan(), pago.getMoneda());
         } else {
             pago.setCodigoGenerado(generarCodigo(pago.getTipoPlan()));
+            if (pago.getEmail() != null) {
+                correoService.encolar(TipoCorreo.CODIGO_ACCESO, pago.getReferencia(), pago.getEmail());
+            }
         }
         pago.setEstado(EstadoPago.APROBADO);
         pago.setConfirmadoAt(LocalDateTime.now());

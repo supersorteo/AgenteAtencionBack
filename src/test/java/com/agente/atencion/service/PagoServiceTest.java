@@ -45,6 +45,7 @@ class PagoServiceTest {
     @Mock TenantRepository tenantRepo;
     @Mock CodigoInvitacionRepository codigoRepo;
     @Mock SuscripcionService suscripcionService;
+    @Mock CorreoService correoService;
     @InjectMocks PagoService service;
 
     private PlanPrecio precios;

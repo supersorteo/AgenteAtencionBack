@@ -1,10 +1,12 @@
 package com.agente.atencion.service;
 
+import com.agente.atencion.entity.EstadoCorreo;
 import com.agente.atencion.entity.EstadoPago;
 import com.agente.atencion.entity.Pago;
 import com.agente.atencion.entity.ProveedorPago;
 import com.agente.atencion.entity.TipoCodigo;
 import com.agente.atencion.repository.CodigoInvitacionRepository;
+import com.agente.atencion.repository.CorreoRepository;
 import com.agente.atencion.repository.PagoRepository;
 import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +25,8 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
@@ -42,11 +46,13 @@ class PagoIdempotenciaTest {
     @Autowired PagoRepository pagos;
     @Autowired CodigoInvitacionRepository codigos;
     @Autowired EntityManagerFactory fabrica;
+    @Autowired CorreoRepository correos;
+    @Autowired PlatformTransactionManager transacciones;
 
     @Configuration
     @EnableTransactionManagement
     @EnableJpaRepositories(basePackageClasses = PagoRepository.class)
-    @Import({PagoService.class, SuscripcionService.class, TenantConfigService.class})
+    @Import({PagoService.class, CorreoService.class, SuscripcionService.class, TenantConfigService.class})
     static class Config {
         @Bean DataSource dataSource() {
             return new DriverManagerDataSource("jdbc:h2:mem:pagos;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000", "sa", "");
@@ -71,6 +77,7 @@ class PagoIdempotenciaTest {
     void limpiar() {
         pagos.deleteAll();
         codigos.deleteAll();
+        correos.deleteAll();
     }
 
     @AfterEach
@@ -100,6 +107,43 @@ class PagoIdempotenciaTest {
         assertThat(pagoService.obtenerPorReferencia(referencia).getEstado()).isEqualTo(EstadoPago.APROBADO);
     }
 
+    @Test
+    void avisoRepetidoEncolaUnSoloCorreo() {
+        String referencia = crearOrdenPendiente();
+
+        confirmar(referencia);
+        confirmar(referencia);
+
+        assertThat(correos.findAll()).singleElement().satisfies(correo -> {
+            assertThat(correo.getDestinatario()).isEqualTo("cliente@correo.com");
+            assertThat(correo.getReferencia()).isEqualTo(referencia);
+            assertThat(correo.getEstado()).isEqualTo(EstadoCorreo.PENDIENTE);
+            assertThat(correo.getIntentos()).isZero();
+        });
+    }
+
+    @Test
+    void montoDistintoNoEncolaCorreo() {
+        String referencia = crearOrdenPendiente();
+
+        pagoService.confirmarAprobado(referencia, "555000111", BigDecimal.ONE, "ARS", "prueba");
+
+        assertThat(correos.count()).isZero();
+    }
+
+    @Test
+    void siLaConfirmacionSeRevierteNoQuedaCorreo() {
+        String referencia = crearOrdenPendiente();
+
+        new TransactionTemplate(transacciones).executeWithoutResult(estado -> {
+            confirmar(referencia);
+            estado.setRollbackOnly();
+        });
+
+        assertThat(correos.count()).isZero();
+        assertThat(codigos.count()).isZero();
+    }
+
     // Igual que open-in-view: toda la "petición A" comparte un mismo EntityManager
     private String leerOrdenComoPeticionA() {
         String referencia = crearOrdenPendiente();
@@ -120,6 +164,7 @@ class PagoIdempotenciaTest {
         pago.setTipoPlan(TipoCodigo.PLAN_EMPRENDEDOR);
         pago.setMonto(MONTO);
         pago.setMoneda("ARS");
+        pago.setEmail("cliente@correo.com");
         pago.setEstado(EstadoPago.PENDIENTE);
         pago.setCreadoAt(LocalDateTime.now());
         return pagos.save(pago).getReferencia();

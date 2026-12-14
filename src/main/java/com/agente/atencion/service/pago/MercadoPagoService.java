@@ -119,6 +119,7 @@ public class MercadoPagoService {
             case "approved" -> pagoService.confirmarAprobado(
                 referencia, idPago, pagoMp.transactionAmount(), pagoMp.currencyId(), resumen);
             case "rejected", "cancelled" -> pagoService.marcarRechazado(referencia, idPago, resumen);
+            case "refunded", "charged_back" -> pagoService.marcarReembolsado(referencia, idPago, resumen);
             default -> orden;
         };
     }

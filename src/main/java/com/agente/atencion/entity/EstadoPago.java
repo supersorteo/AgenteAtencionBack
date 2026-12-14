@@ -4,5 +4,5 @@ public enum EstadoPago {
     PENDIENTE,
     APROBADO,
     RECHAZADO,
-    MONTO_INVALIDO
+    MONTO_INVALIDO, REEMBOLSADO
 }

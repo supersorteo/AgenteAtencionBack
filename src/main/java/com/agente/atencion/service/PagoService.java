@@ -11,6 +11,8 @@ import com.agente.atencion.repository.CodigoInvitacionRepository;
 import com.agente.atencion.repository.PagoRepository;
 import com.agente.atencion.repository.PlanPrecioRepository;
 import com.agente.atencion.repository.TenantRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -26,6 +29,7 @@ import java.util.UUID;
 @Service
 public class PagoService {
 
+    private static final Logger log = LoggerFactory.getLogger(PagoService.class);
     private static final String CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int LONGITUD_CODIGO = 12;
     private static final SecureRandom RND = new SecureRandom();
@@ -117,6 +121,32 @@ public class PagoService {
     }
 
     @Transactional
+    public Pago marcarReembolsado(String referencia, String externalId, String payload) {
+        Pago pago = bloquear(referencia);
+        // Devolver otro cobro de la misma orden (por ejemplo, un pago doble) no anula el que la aprobó
+        if (pago.getEstado() != EstadoPago.APROBADO || !Objects.equals(pago.getExternalId(), externalId)) return pago;
+        pago.setEstado(EstadoPago.REEMBOLSADO);
+        pago.setPayload(payload);
+        anularCodigoSinUsar(pago);
+        return pagoRepo.save(pago);
+    }
+
+    private void anularCodigoSinUsar(Pago pago) {
+        CodigoInvitacion codigo = pago.getCodigoGenerado() == null ? null
+            : codigoRepo.findWithLockByCodigo(pago.getCodigoGenerado()).orElse(null);
+        if (codigo == null || codigo.isUsado()) {
+            log.warn("Reembolso de la orden {} con el beneficio ya aplicado: revisar a mano (negocio: {})",
+                pago.getReferencia(), pago.getTenantId() != null ? pago.getTenantId()
+                    : codigo == null ? "desconocido" : codigo.getUsadoPorUsername());
+            return;
+        }
+        codigo.setUsado(true);
+        codigo.setUsadoPorUsername("reembolsado");
+        codigo.setUsadoAt(LocalDateTime.now());
+        codigoRepo.save(codigo);
+    }
+
+    @Transactional
     public Pago asociarExternalId(String referencia, String externalId) {
         Pago pago = bloquear(referencia);
         pago.setExternalId(externalId);
@@ -126,6 +156,11 @@ public class PagoService {
     @Transactional(readOnly = true)
     public Optional<Pago> buscarPorExternalId(ProveedorPago proveedor, String externalId) {
         return pagoRepo.findByProveedorAndExternalId(proveedor, externalId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Pago> buscarPorCapturaPayPal(String idCaptura) {
+        return pagoRepo.findFirstByProveedorAndPayloadContaining(ProveedorPago.PAYPAL, "capture_id=" + idCaptura + " ");
     }
 
     @Transactional(readOnly = true)

@@ -18,6 +18,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 
 @Service
 public class PayPalService {
@@ -64,19 +65,27 @@ public class PayPalService {
         if (orden.getProveedor() != ProveedorPago.PAYPAL || orderId == null || !orderId.equals(orden.getExternalId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El pago no corresponde a esta orden.");
         }
+        return capturarSiAprobada(orden);
+    }
+
+    private Pago capturarSiAprobada(Pago orden) {
+        String orderId = orden.getExternalId();
         try {
             PayPalClient.OrdenPayPal paypal = client.obtenerOrden(orderId);
             if ("APPROVED".equals(paypal.status())) paypal = client.capturar(orderId);
             return aplicar(orden, paypal);
         } catch (ResponseStatusException e) {
             if (e.getStatusCode() != HttpStatus.UNPROCESSABLE_ENTITY) throw e;
-            return pagoService.marcarRechazado(referencia, orderId, "capture rechazado por PayPal (HTTP 422)");
+            // Un 422 también llega si otra petición capturó primero: se confirma el estado antes de rechazar
+            PayPalClient.OrdenPayPal actual = client.obtenerOrden(orderId);
+            if ("COMPLETED".equals(actual.status())) return aplicar(orden, actual);
+            return pagoService.marcarRechazado(orden.getReferencia(), orderId, "capture rechazado por PayPal (HTTP 422)");
         }
     }
 
     public void conciliar(Pago orden) {
         if (!props.enabled() || !props.credencialesCargadas() || orden.getExternalId() == null) return;
-        aplicar(orden, client.obtenerOrden(orden.getExternalId()));
+        capturarSiAprobada(orden);
     }
 
     public void procesarWebhook(String cuerpo, FirmaWebhook firma) {
@@ -102,18 +111,51 @@ public class PayPalService {
     }
 
     private void atender(String tipo, JsonNode evento) {
-        if (!"PAYMENT.CAPTURE.COMPLETED".equals(tipo)) return;
+        JsonNode recurso = evento.path("resource");
+        switch (tipo) {
+            case "CHECKOUT.ORDER.APPROVED" -> conOrden(recurso.path("id").asString(""), this::capturarSiAprobada);
+            case "PAYMENT.CAPTURE.COMPLETED" -> conOrden(
+                recurso.path("supplementary_data").path("related_ids").path("order_id").asString(""),
+                orden -> aplicar(orden, client.obtenerOrden(orden.getExternalId())));
+            case "PAYMENT.CAPTURE.REFUNDED", "PAYMENT.CAPTURE.REVERSED" -> devolver(tipo, recurso);
+            default -> { }
+        }
+    }
 
-        String orderId = evento.path("resource").path("supplementary_data").path("related_ids")
-            .path("order_id").asString("");
+    private void conOrden(String orderId, Consumer<Pago> accion) {
         if (orderId.isBlank()) return;
-
         Optional<Pago> orden = pagoService.buscarPorExternalId(ProveedorPago.PAYPAL, orderId);
         if (orden.isEmpty()) {
             log.warn("Webhook de PayPal para una orden sin pedido conocido: {}", orderId);
             return;
         }
-        aplicar(orden.get(), client.obtenerOrden(orderId));
+        accion.accept(orden.get());
+    }
+
+    private void devolver(String tipo, JsonNode recurso) {
+        String idCaptura = idDeCaptura(recurso);
+        Optional<Pago> orden = idCaptura.isBlank() ? Optional.empty() : pagoService.buscarPorCapturaPayPal(idCaptura);
+        if (orden.isEmpty()) {
+            log.warn("Devolución de PayPal sin orden conocida (captura {}): revisar a mano", idCaptura);
+            return;
+        }
+        if (tipo.endsWith("REFUNDED")) {
+            PayPalClient.Captura captura = client.obtenerOrden(orden.get().getExternalId()).primeraCaptura();
+            if (captura == null || !"REFUNDED".equals(captura.status())) return;
+        }
+        pagoService.marcarReembolsado(orden.get().getReferencia(), orden.get().getExternalId(),
+            "capture_id=" + idCaptura + " evento=" + tipo);
+    }
+
+    // En un reembolso el recurso es la devolución y la captura viene en el enlace "up"; en una reversión puede ser la captura
+    private static String idDeCaptura(JsonNode recurso) {
+        for (JsonNode enlace : recurso.path("links")) {
+            String href = enlace.path("href").asString("");
+            if ("up".equals(enlace.path("rel").asString("")) && href.contains("/captures/")) {
+                return href.substring(href.lastIndexOf('/') + 1);
+            }
+        }
+        return recurso.path("id").asString("");
     }
 
     private Pago aplicar(Pago orden, PayPalClient.OrdenPayPal paypal) {

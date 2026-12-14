@@ -5,16 +5,20 @@ import com.agente.atencion.entity.Pago;
 import com.agente.atencion.entity.ProveedorPago;
 import com.agente.atencion.entity.TipoCodigo;
 import com.agente.atencion.service.PagoService;
+import com.agente.atencion.service.WebhookEventoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class MercadoPagoService {
 
     private static final Logger log = LoggerFactory.getLogger(MercadoPagoService.class);
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     public record CheckoutCreado(String referencia, String checkoutUrl) {}
 
@@ -22,13 +26,16 @@ public class MercadoPagoService {
     private final MercadoPagoClient client;
     private final MercadoPagoWebhookValidator validator;
     private final PagoService pagoService;
+    private final WebhookEventoService eventos;
 
     public MercadoPagoService(MercadoPagoProperties props, MercadoPagoClient client,
-                              MercadoPagoWebhookValidator validator, PagoService pagoService) {
+                              MercadoPagoWebhookValidator validator, PagoService pagoService,
+                              WebhookEventoService eventos) {
         this.props = props;
         this.client = client;
         this.validator = validator;
         this.pagoService = pagoService;
+        this.eventos = eventos;
     }
 
     public CheckoutCreado iniciarCheckout(TipoCodigo plan, String tenantId) {
@@ -41,7 +48,8 @@ public class MercadoPagoService {
         return new CheckoutCreado(pago.getReferencia(), url);
     }
 
-    public void procesarWebhook(String type, String dataId, String xSignature, String xRequestId) {
+    public void procesarWebhook(String type, String dataId, String xSignature, String xRequestId,
+                                String cuerpo) {
         exigirHabilitado();
         if (!props.webhookConfigurado()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Webhook no configurado.");
@@ -50,6 +58,13 @@ public class MercadoPagoService {
             log.warn("Webhook de Mercado Pago con firma inválida");
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Firma inválida.");
         }
+        String idAviso = idDeAviso(cuerpo);
+        // data.id va firmado y el cuerpo no: se combinan para que un cuerpo alterado no tape avisos de otros pagos
+        eventos.procesar(ProveedorPago.MERCADOPAGO, idAviso == null ? null : idAviso + ":" + dataId,
+            type, dataId, () -> atender(type, dataId));
+    }
+
+    private void atender(String type, String dataId) {
         if (!"payment".equals(type)) return;
         if (dataId == null || dataId.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta data.id.");
@@ -59,6 +74,16 @@ public class MercadoPagoService {
         } catch (ResponseStatusException e) {
             if (e.getStatusCode() != HttpStatus.NOT_FOUND) throw e;
             log.warn("Webhook de Mercado Pago para un pago sin orden conocida: {}", dataId);
+        }
+    }
+
+    private static String idDeAviso(String cuerpo) {
+        if (cuerpo == null || cuerpo.isBlank()) return null;
+        try {
+            String id = JSON.readTree(cuerpo).path("id").asString("");
+            return id.isBlank() ? null : id;
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 

@@ -6,6 +6,7 @@ import com.agente.atencion.entity.Pago;
 import com.agente.atencion.entity.ProveedorPago;
 import com.agente.atencion.entity.TipoCodigo;
 import com.agente.atencion.service.PagoService;
+import com.agente.atencion.service.WebhookEventoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +46,7 @@ class MercadoPagoServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new MercadoPagoService(props(true, "TOKEN", SECRETO), client, validator, pagoService);
+        service = new MercadoPagoService(props(true, "TOKEN", SECRETO), client, validator, pagoService, new WebhookEventoService(null));
     }
 
     private Pago orden(ProveedorPago proveedor, EstadoPago estado) {
@@ -90,7 +91,7 @@ class MercadoPagoServiceTest {
 
     @Test
     void iniciarCheckout_deshabilitado_503SinCrearOrden() {
-        service = new MercadoPagoService(props(false, "TOKEN", SECRETO), client, validator, pagoService);
+        service = new MercadoPagoService(props(false, "TOKEN", SECRETO), client, validator, pagoService, new WebhookEventoService(null));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null));
@@ -101,7 +102,7 @@ class MercadoPagoServiceTest {
 
     @Test
     void iniciarCheckout_sinAccessToken_503SinCrearOrden() {
-        service = new MercadoPagoService(props(true, "", SECRETO), client, validator, pagoService);
+        service = new MercadoPagoService(props(true, "", SECRETO), client, validator, pagoService, new WebhookEventoService(null));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null));
@@ -112,10 +113,10 @@ class MercadoPagoServiceTest {
 
     @Test
     void webhook_sinSecretoConfigurado_503() {
-        service = new MercadoPagoService(props(true, "TOKEN", ""), client, validator, pagoService);
+        service = new MercadoPagoService(props(true, "TOKEN", ""), client, validator, pagoService, new WebhookEventoService(null));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.procesarWebhook("payment", "555", "sig", "req"));
+            () -> service.procesarWebhook("payment", "555", "sig", "req", null));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
         verifyNoInteractions(client, pagoService);
@@ -126,7 +127,7 @@ class MercadoPagoServiceTest {
         when(validator.esValida("sig", "req", "555", SECRETO)).thenReturn(false);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.procesarWebhook("payment", "555", "sig", "req"));
+            () -> service.procesarWebhook("payment", "555", "sig", "req", null));
 
         assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
         verifyNoInteractions(client, pagoService);
@@ -136,7 +137,7 @@ class MercadoPagoServiceTest {
     void webhook_deOtroTipo_seIgnoraSinConsultarElPago() {
         webhookValido();
 
-        assertDoesNotThrow(() -> service.procesarWebhook("merchant_order", "555", "sig", "req"));
+        assertDoesNotThrow(() -> service.procesarWebhook("merchant_order", "555", "sig", "req", null));
 
         verifyNoInteractions(client, pagoService);
     }
@@ -147,7 +148,7 @@ class MercadoPagoServiceTest {
         when(client.obtenerPago("555")).thenReturn(pagoMp("approved", "ref-1"));
         when(pagoService.obtenerPorReferencia("ref-1")).thenReturn(orden(ProveedorPago.MERCADOPAGO, EstadoPago.PENDIENTE));
 
-        service.procesarWebhook("payment", "555", "sig", "req");
+        service.procesarWebhook("payment", "555", "sig", "req", null);
 
         verify(pagoService).confirmarAprobado(
             org.mockito.ArgumentMatchers.eq("ref-1"), org.mockito.ArgumentMatchers.eq("555"),
@@ -160,7 +161,7 @@ class MercadoPagoServiceTest {
         when(client.obtenerPago("555")).thenReturn(pagoMp("rejected", "ref-1"));
         when(pagoService.obtenerPorReferencia("ref-1")).thenReturn(orden(ProveedorPago.MERCADOPAGO, EstadoPago.PENDIENTE));
 
-        service.procesarWebhook("payment", "555", "sig", "req");
+        service.procesarWebhook("payment", "555", "sig", "req", null);
 
         verify(pagoService).marcarRechazado(org.mockito.ArgumentMatchers.eq("ref-1"),
             org.mockito.ArgumentMatchers.eq("555"), anyString());
@@ -173,7 +174,7 @@ class MercadoPagoServiceTest {
         when(client.obtenerPago("555")).thenReturn(pagoMp("pending", "ref-1"));
         when(pagoService.obtenerPorReferencia("ref-1")).thenReturn(orden(ProveedorPago.MERCADOPAGO, EstadoPago.PENDIENTE));
 
-        service.procesarWebhook("payment", "555", "sig", "req");
+        service.procesarWebhook("payment", "555", "sig", "req", null);
 
         verify(pagoService, never()).confirmarAprobado(any(), any(), any(), any(), any());
         verify(pagoService, never()).marcarRechazado(any(), any(), any());
@@ -184,7 +185,7 @@ class MercadoPagoServiceTest {
         webhookValido();
         when(client.obtenerPago("555")).thenReturn(pagoMp("approved", null));
 
-        assertDoesNotThrow(() -> service.procesarWebhook("payment", "555", "sig", "req"));
+        assertDoesNotThrow(() -> service.procesarWebhook("payment", "555", "sig", "req", null));
 
         verifyNoInteractions(pagoService);
     }
@@ -195,7 +196,7 @@ class MercadoPagoServiceTest {
         when(client.obtenerPago("555")).thenReturn(pagoMp("approved", "ref-1"));
         when(pagoService.obtenerPorReferencia("ref-1")).thenReturn(orden(ProveedorPago.PAYPAL, EstadoPago.PENDIENTE));
 
-        service.procesarWebhook("payment", "555", "sig", "req");
+        service.procesarWebhook("payment", "555", "sig", "req", null);
 
         verify(pagoService, never()).confirmarAprobado(any(), any(), any(), any(), any());
     }
@@ -207,7 +208,7 @@ class MercadoPagoServiceTest {
         when(pagoService.obtenerPorReferencia("ref-x"))
             .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Orden de pago no encontrada."));
 
-        assertDoesNotThrow(() -> service.procesarWebhook("payment", "555", "sig", "req"));
+        assertDoesNotThrow(() -> service.procesarWebhook("payment", "555", "sig", "req", null));
     }
 
     @Test
@@ -217,7 +218,7 @@ class MercadoPagoServiceTest {
             .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No se pudo comunicar con Mercado Pago."));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.procesarWebhook("payment", "555", "sig", "req"));
+            () -> service.procesarWebhook("payment", "555", "sig", "req", null));
 
         assertEquals(HttpStatus.BAD_GATEWAY, ex.getStatusCode());
     }
@@ -227,7 +228,7 @@ class MercadoPagoServiceTest {
         when(validator.esValida("sig", "req", null, SECRETO)).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.procesarWebhook("payment", null, "sig", "req"));
+            () -> service.procesarWebhook("payment", null, "sig", "req", null));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
@@ -258,7 +259,7 @@ class MercadoPagoServiceTest {
 
     @Test
     void verificarRetorno_deshabilitado_503() {
-        service = new MercadoPagoService(props(false, "TOKEN", SECRETO), client, validator, pagoService);
+        service = new MercadoPagoService(props(false, "TOKEN", SECRETO), client, validator, pagoService, new WebhookEventoService(null));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> service.verificarRetorno("ref-1", "555"));

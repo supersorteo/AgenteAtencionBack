@@ -107,13 +107,13 @@ class PagoControllerTest {
                 .header("x-signature", "ts=1,v1=abc").header("x-request-id", "req-1"))
             .andExpect(status().isOk());
 
-        verify(mercadoPagoService).procesarWebhook("payment", "555", "ts=1,v1=abc", "req-1");
+        verify(mercadoPagoService).procesarWebhook("payment", "555", "ts=1,v1=abc", "req-1", null);
     }
 
     @Test
     void webhook_firmaInvalida_401() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Firma inválida."))
-            .when(mercadoPagoService).procesarWebhook("payment", "555", "mala", null);
+            .when(mercadoPagoService).procesarWebhook("payment", "555", "mala", null, null);
 
         mvc.perform(post("/api/pagos/webhook/mercadopago")
                 .param("data.id", "555").param("type", "payment").header("x-signature", "mala"))
@@ -123,7 +123,7 @@ class PagoControllerTest {
     @Test
     void webhook_fallaDeMercadoPago_5xxParaQueReintente() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "x"))
-            .when(mercadoPagoService).procesarWebhook("payment", "555", "s", "r");
+            .when(mercadoPagoService).procesarWebhook("payment", "555", "s", "r", null);
 
         mvc.perform(post("/api/pagos/webhook/mercadopago")
                 .param("data.id", "555").param("type", "payment")

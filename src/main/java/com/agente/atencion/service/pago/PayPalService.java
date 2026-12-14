@@ -5,6 +5,7 @@ import com.agente.atencion.entity.Pago;
 import com.agente.atencion.entity.ProveedorPago;
 import com.agente.atencion.entity.TipoCodigo;
 import com.agente.atencion.service.PagoService;
+import com.agente.atencion.service.WebhookEventoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -33,11 +34,14 @@ public class PayPalService {
     private final PayPalProperties props;
     private final PayPalClient client;
     private final PagoService pagoService;
+    private final WebhookEventoService eventos;
 
-    public PayPalService(PayPalProperties props, PayPalClient client, PagoService pagoService) {
+    public PayPalService(PayPalProperties props, PayPalClient client, PagoService pagoService,
+                         WebhookEventoService eventos) {
         this.props = props;
         this.client = client;
         this.pagoService = pagoService;
+        this.eventos = eventos;
     }
 
     public CheckoutCreado iniciarCheckout(TipoCodigo plan, String tenantId) {
@@ -87,7 +91,13 @@ public class PayPalService {
         } catch (RuntimeException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Evento inválido.");
         }
-        if (!"PAYMENT.CAPTURE.COMPLETED".equals(evento.path("event_type").asString(""))) return;
+        String tipo = evento.path("event_type").asString("");
+        eventos.procesar(ProveedorPago.PAYPAL, evento.path("id").asString(""), tipo,
+            evento.path("resource").path("id").asString(""), () -> atender(tipo, evento));
+    }
+
+    private void atender(String tipo, JsonNode evento) {
+        if (!"PAYMENT.CAPTURE.COMPLETED".equals(tipo)) return;
 
         String orderId = evento.path("resource").path("supplementary_data").path("related_ids")
             .path("order_id").asString("");

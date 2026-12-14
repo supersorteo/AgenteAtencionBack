@@ -6,6 +6,7 @@ import com.agente.atencion.entity.Pago;
 import com.agente.atencion.entity.ProveedorPago;
 import com.agente.atencion.entity.TipoCodigo;
 import com.agente.atencion.service.PagoService;
+import com.agente.atencion.service.WebhookEventoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,7 +52,7 @@ class PayPalServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PayPalService(props(true, "cid", "secret", "WH-1"), client, pagoService);
+        service = new PayPalService(props(true, "cid", "secret", "WH-1"), client, pagoService, new WebhookEventoService(null));
     }
 
     private Pago orden(ProveedorPago proveedor, String externalId) {
@@ -97,11 +98,11 @@ class PayPalServiceTest {
 
     @Test
     void iniciarCheckout_deshabilitadoOSinCredenciales_503SinCrearOrden() {
-        service = new PayPalService(props(false, "cid", "secret", "WH-1"), client, pagoService);
+        service = new PayPalService(props(false, "cid", "secret", "WH-1"), client, pagoService, new WebhookEventoService(null));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
             assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null)).getStatusCode());
 
-        service = new PayPalService(props(true, "", "secret", "WH-1"), client, pagoService);
+        service = new PayPalService(props(true, "", "secret", "WH-1"), client, pagoService, new WebhookEventoService(null));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
             assertThrows(ResponseStatusException.class, () -> service.iniciarCheckout(TipoCodigo.PLAN_PROFESIONAL, null)).getStatusCode());
 
@@ -209,11 +210,11 @@ class PayPalServiceTest {
 
     @Test
     void webhook_deshabilitadoOSinWebhookId_503() {
-        service = new PayPalService(props(false, "cid", "secret", "WH-1"), client, pagoService);
+        service = new PayPalService(props(false, "cid", "secret", "WH-1"), client, pagoService, new WebhookEventoService(null));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
             assertThrows(ResponseStatusException.class, () -> service.procesarWebhook(EVENTO_COMPLETADO, FIRMA)).getStatusCode());
 
-        service = new PayPalService(props(true, "cid", "secret", ""), client, pagoService);
+        service = new PayPalService(props(true, "cid", "secret", ""), client, pagoService, new WebhookEventoService(null));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE,
             assertThrows(ResponseStatusException.class, () -> service.procesarWebhook(EVENTO_COMPLETADO, FIRMA)).getStatusCode());
 

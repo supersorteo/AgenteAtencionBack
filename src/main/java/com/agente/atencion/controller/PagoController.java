@@ -61,8 +61,9 @@ public class PagoController {
             @RequestParam(name = "data.id", required = false) String dataId,
             @RequestParam(name = "type", required = false) String type,
             @RequestHeader(name = "x-signature", required = false) String xSignature,
-            @RequestHeader(name = "x-request-id", required = false) String xRequestId) {
-        mercadoPagoService.procesarWebhook(type, dataId, xSignature, xRequestId);
+            @RequestHeader(name = "x-request-id", required = false) String xRequestId,
+            @RequestBody(required = false) String cuerpo) {
+        mercadoPagoService.procesarWebhook(type, dataId, xSignature, xRequestId, cuerpo);
         return ResponseEntity.ok().build();
     }
 

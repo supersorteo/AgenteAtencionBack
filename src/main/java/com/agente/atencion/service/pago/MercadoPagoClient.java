@@ -68,6 +68,9 @@ public class MercadoPagoClient {
         @JsonProperty("transaction_amount") BigDecimal transactionAmount,
         @JsonProperty("currency_id") String currencyId) {}
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BusquedaMp(List<PagoMp> results) {}
+
     public String crearPreferencia(Pago pago, String titulo) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("title", titulo);
@@ -115,6 +118,15 @@ public class MercadoPagoClient {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Mercado Pago no devolvió el pago.");
         }
         return pago;
+    }
+
+    public List<PagoMp> buscarPorReferencia(String referencia) {
+        BusquedaMp busqueda = ejecutar("buscar pagos", () -> http.get()
+            .uri("/v1/payments/search?external_reference={referencia}", referencia)
+            .header("Authorization", "Bearer " + props.accessToken())
+            .retrieve()
+            .body(BusquedaMp.class));
+        return busqueda == null || busqueda.results() == null ? List.of() : busqueda.results();
     }
 
     private <T> T ejecutar(String accion, java.util.function.Supplier<T> llamada) {

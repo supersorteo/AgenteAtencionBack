@@ -45,6 +45,19 @@ class MercadoPagoClientTest {
     }
 
     @Test
+    void buscarPorReferencia_filtraPorReferenciaYDevuelveLosPagos() {
+        MercadoPagoClient client = cliente("https://app.test/pago/resultado", "https://api.test");
+        server.expect(requestTo(BASE + "/v1/payments/search?external_reference=ref-1"))
+            .andExpect(method(HttpMethod.GET))
+            .andExpect(header("Authorization", "Bearer TOKEN-DE-PRUEBA"))
+            .andRespond(withSuccess("{\"paging\":{},\"results\":[{\"id\":5,\"status\":\"approved\"}]}",
+                MediaType.APPLICATION_JSON));
+
+        assertEquals("approved", client.buscarPorReferencia("ref-1").get(0).status());
+        server.verify();
+    }
+
+    @Test
     void crearPreferencia_enviaMontoMonedaReferenciaYUrlsYDevuelveElCheckout() {
         MercadoPagoClient client = cliente("https://app.test/pago/resultado", "https://api.test");
         server.expect(requestTo(BASE + "/checkout/preferences"))

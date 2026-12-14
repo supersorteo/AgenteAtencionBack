@@ -24,13 +24,23 @@ public class WebhookEventoService {
 
     // Sin @Transactional a propósito: el registro de un fallo debe persistir aunque la acción revierta
     public void procesar(ProveedorPago proveedor, String eventId, String tipo, String recursoId, Runnable accion) {
+        ejecutar(true, proveedor, eventId, tipo, recursoId, accion);
+    }
+
+    // Para identificadores que la firma no cubre: se anotan, pero nunca sirven para saltarse el procesamiento
+    public void registrarYProcesar(ProveedorPago proveedor, String eventId, String tipo, String recursoId, Runnable accion) {
+        ejecutar(false, proveedor, eventId, tipo, recursoId, accion);
+    }
+
+    private void ejecutar(boolean omitirRepetidos, ProveedorPago proveedor, String eventId, String tipo,
+                          String recursoId, Runnable accion) {
         if (eventId == null || eventId.isBlank()) {
             accion.run();
             return;
         }
         WebhookEvento evento = registrar(proveedor, recortar(eventId, 150), recortar(tipo, 60), recortar(recursoId, 100));
         eventos.sumarIntento(evento.getId(), LocalDateTime.now());
-        if (evento.getEstado() == EstadoWebhook.PROCESADO) {
+        if (omitirRepetidos && evento.getEstado() == EstadoWebhook.PROCESADO) {
             log.info("Aviso repetido de {} ya procesado: {}", proveedor, evento.getEventId());
             return;
         }

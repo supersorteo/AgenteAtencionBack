@@ -18,6 +18,9 @@ public interface PagoRepository extends JpaRepository<Pago, Long>, PagoRelectura
 
     List<Pago> findByTenantIdOrderByCreadoAtDesc(String tenantId);
 
+    List<Pago> findTop50ByEstadoAndCreadoAtBetweenOrderByCreadoAtDesc(
+        com.agente.atencion.entity.EstadoPago estado, java.time.LocalDateTime desde, java.time.LocalDateTime hasta);
+
     @org.springframework.data.jpa.repository.Modifying
     @Query("DELETE FROM Pago p WHERE p.estado = com.agente.atencion.entity.EstadoPago.PENDIENTE AND p.creadoAt < :limite")
     int eliminarPendientesAnterioresA(@Param("limite") java.time.LocalDateTime limite);

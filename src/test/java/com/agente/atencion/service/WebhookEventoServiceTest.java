@@ -104,6 +104,15 @@ class WebhookEventoServiceTest {
     }
 
     @Test
+    void identificadorSinFirma_nuncaImpideProcesar() {
+        servicio.registrarYProcesar(ProveedorPago.MERCADOPAGO, "77:555", "otro", "555", () -> {});
+        servicio.registrarYProcesar(ProveedorPago.MERCADOPAGO, "77:555", "payment", "555", ejecuciones::incrementAndGet);
+
+        assertThat(ejecuciones).hasValue(1);
+        assertThat(unico().getIntentos()).isEqualTo(2);
+    }
+
+    @Test
     void sinIdentificador_seProcesaSinRegistrar() {
         avisar(null, ejecuciones::incrementAndGet);
 

@@ -74,6 +74,11 @@ public class PayPalService {
         }
     }
 
+    public void conciliar(Pago orden) {
+        if (!props.enabled() || !props.credencialesCargadas() || orden.getExternalId() == null) return;
+        aplicar(orden, client.obtenerOrden(orden.getExternalId()));
+    }
+
     public void procesarWebhook(String cuerpo, FirmaWebhook firma) {
         exigirHabilitado();
         if (!props.webhookConfigurado()) {

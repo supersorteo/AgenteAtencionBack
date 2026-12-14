@@ -59,8 +59,7 @@ public class MercadoPagoService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Firma inválida.");
         }
         String idAviso = idDeAviso(cuerpo);
-        // data.id va firmado y el cuerpo no: se combinan para que un cuerpo alterado no tape avisos de otros pagos
-        eventos.procesar(ProveedorPago.MERCADOPAGO, idAviso == null ? null : idAviso + ":" + dataId,
+        eventos.registrarYProcesar(ProveedorPago.MERCADOPAGO, idAviso == null ? null : idAviso + ":" + dataId,
             type, dataId, () -> atender(type, dataId));
     }
 
@@ -94,6 +93,15 @@ public class MercadoPagoService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El pago no corresponde a esta orden.");
         }
         return aplicar(pagoMp);
+    }
+
+    // Solo aplica aprobados: marcar rechazada sacaría la orden de las pendientes y un pago posterior no se recuperaría
+    public void conciliar(Pago orden) {
+        if (!props.enabled() || !props.credencialesCargadas()) return;
+        client.buscarPorReferencia(orden.getReferencia()).stream()
+            .filter(p -> "approved".equals(p.status()) && orden.getReferencia().equals(p.externalReference()))
+            .findFirst()
+            .ifPresent(this::aplicar);
     }
 
     private Pago aplicar(MercadoPagoClient.PagoMp pagoMp) {

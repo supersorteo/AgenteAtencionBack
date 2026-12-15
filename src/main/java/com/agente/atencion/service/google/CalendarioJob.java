@@ -1,5 +1,6 @@
 package com.agente.atencion.service.google;
 
+import com.agente.atencion.entity.AccionCalendario;
 import com.agente.atencion.entity.EstadoTarea;
 import com.agente.atencion.entity.GoogleConexion;
 import com.agente.atencion.entity.TareaCalendario;
@@ -68,24 +69,23 @@ public class CalendarioJob {
     }
 
     private void procesar(TareaCalendario tarea) {
-        Turno turno = turnos.findById(tarea.getTurnoId()).orElse(null);
+        boolean borrar = tarea.getAccion() == AccionCalendario.BORRAR;
+        Turno turno = borrar ? null : turnos.findById(tarea.getTurnoId()).orElse(null);
         GoogleConexion conexion = conexiones.findById(tarea.getTenantId()).orElse(null);
-        if (turno == null || "CANCELADO".equals(turno.getEstado()) || conexion == null) {
+        boolean sinSentido = !borrar && (turno == null || "CANCELADO".equals(turno.getEstado()));
+        if (conexion == null || sinSentido) {
             tarea.setEstado(EstadoTarea.CANCELADA);
         } else {
-            crearEvento(tarea, turno, conexion);
+            ejecutar(tarea, turno, conexion);
         }
         tareas.save(tarea);
     }
 
-    private void crearEvento(TareaCalendario tarea, Turno turno, GoogleConexion conexion) {
+    private void ejecutar(TareaCalendario tarea, Turno turno, GoogleConexion conexion) {
         try {
             String acceso = oauth.renovar(cifrador.descifrar(conexion.getRefreshToken()));
-            LocalDateTime inicio = turno.getFecha().atTime(LocalTime.parse(turno.getHora()));
-            LocalDateTime fin = turno.getFecha().atTime(LocalTime.parse(turno.getHoraFin()));
-            if (!fin.isAfter(inicio)) fin = fin.plusDays(1);
-            calendario.crear(acceso, tarea.getEventoId(), titulo(turno),
-                inicio, fin, relojes.clockFor(tarea.getTenantId()).getZone());
+            if (tarea.getAccion() == AccionCalendario.BORRAR) calendario.borrar(acceso, tarea.getEventoId());
+            else crear(acceso, tarea, turno);
             tarea.setEstado(EstadoTarea.HECHA);
             tarea.setError(null);
         } catch (PermisoRevocadoException e) {
@@ -97,6 +97,14 @@ public class CalendarioJob {
         } catch (RuntimeException e) {
             anotarFallo(tarea, e);
         }
+    }
+
+    private void crear(String acceso, TareaCalendario tarea, Turno turno) {
+        LocalDateTime inicio = turno.getFecha().atTime(LocalTime.parse(turno.getHora()));
+        LocalDateTime fin = turno.getFecha().atTime(LocalTime.parse(turno.getHoraFin()));
+        if (!fin.isAfter(inicio)) fin = fin.plusDays(1);
+        calendario.crear(acceso, tarea.getEventoId(), titulo(turno),
+            inicio, fin, relojes.clockFor(tarea.getTenantId()).getZone());
     }
 
     private String titulo(Turno turno) {

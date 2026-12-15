@@ -41,6 +41,16 @@ public class GoogleCalendarClient {
         }
     }
 
+    public void borrar(String accessToken, String eventoId) {
+        try {
+            http.delete().uri("https://www.googleapis.com/calendar/v3/calendars/primary/events/{id}", eventoId)
+                .header("Authorization", "Bearer " + accessToken)
+                .retrieve().toBodilessEntity();
+        } catch (HttpClientErrorException.NotFound | HttpClientErrorException.Gone yaNoEsta) {
+            // El dueño lo borró a mano o nunca llegó a crearse
+        }
+    }
+
     private static Map<String, String> momento(LocalDateTime cuando, ZoneId zona) {
         return Map.of("dateTime", cuando.format(FECHA_HORA), "timeZone", zona.getId());
     }

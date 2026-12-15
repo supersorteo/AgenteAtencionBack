@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "tareas_calendario",
-    uniqueConstraints = @UniqueConstraint(name = "uq_tareas_calendario", columnNames = "turno_id"))
+    uniqueConstraints = @UniqueConstraint(name = "uq_tareas_calendario", columnNames = {"turno_id", "accion"}))
 @Data
 public class TareaCalendario {
     @Id
@@ -22,6 +22,10 @@ public class TareaCalendario {
 
     @Column(name = "evento_id", nullable = false, length = 64)
     private String eventoId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private AccionCalendario accion;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

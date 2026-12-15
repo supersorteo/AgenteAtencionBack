@@ -1,5 +1,7 @@
 package com.agente.atencion.service.google;
 
+import com.agente.atencion.entity.AccionCalendario;
+import com.agente.atencion.entity.EstadoTarea;
 import com.agente.atencion.entity.TareaCalendario;
 import com.agente.atencion.entity.Turno;
 import com.agente.atencion.repository.GoogleConexionRepository;
@@ -13,7 +15,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+
+import java.util.Optional;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -41,6 +46,48 @@ class CalendarioServiceTest {
         verify(tareas).save(tarea.capture());
         assertThat(tarea.getValue().getTurnoId()).isEqualTo(7L);
         assertThat(tarea.getValue().getEventoId()).matches("[a-v0-9]{5,1024}");
+    }
+
+    @Test
+    void alCancelar_anotaElBorradoDelMismoEventoYAnulaLaCreacionPendiente() {
+        TareaCalendario creacion = creacion(EstadoTarea.PENDIENTE);
+
+        service.anotarBorrado(7L);
+
+        ArgumentCaptor<TareaCalendario> guardadas = ArgumentCaptor.forClass(TareaCalendario.class);
+        verify(tareas, times(2)).save(guardadas.capture());
+        assertThat(creacion.getEstado()).isEqualTo(EstadoTarea.CANCELADA);
+        TareaCalendario borrado = guardadas.getAllValues().get(1);
+        assertThat(borrado.getAccion()).isEqualTo(AccionCalendario.BORRAR);
+        assertThat(borrado.getEventoId()).isEqualTo("corteoabc");
+    }
+
+    @Test
+    void unTurnoSinEventoNoAnotaBorrado() {
+        service.anotarBorrado(7L);
+
+        verify(tareas, never()).save(any());
+    }
+
+    @Test
+    void cancelarDosVecesNoAnotaDosBorrados() {
+        creacion(EstadoTarea.HECHA);
+        when(tareas.findByTurnoIdAndAccion(7L, AccionCalendario.BORRAR))
+            .thenReturn(Optional.of(new TareaCalendario()));
+
+        service.anotarBorrado(7L);
+
+        verify(tareas, never()).save(any());
+    }
+
+    private TareaCalendario creacion(EstadoTarea estado) {
+        TareaCalendario tarea = new TareaCalendario();
+        tarea.setTurnoId(7L);
+        tarea.setTenantId("sur");
+        tarea.setEventoId("corteoabc");
+        tarea.setEstado(estado);
+        when(tareas.findByTurnoIdAndAccion(7L, AccionCalendario.CREAR)).thenReturn(Optional.of(tarea));
+        return tarea;
     }
 
     private Turno turno() {

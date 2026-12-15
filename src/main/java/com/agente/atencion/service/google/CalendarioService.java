@@ -1,5 +1,6 @@
 package com.agente.atencion.service.google;
 
+import com.agente.atencion.entity.AccionCalendario;
 import com.agente.atencion.entity.EstadoTarea;
 import com.agente.atencion.entity.TareaCalendario;
 import com.agente.atencion.entity.Turno;
@@ -26,11 +27,29 @@ public class CalendarioService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void anotarCreacion(Turno turno) {
         if (!conexiones.existsById(turno.getTenantId())) return;
-        TareaCalendario tarea = new TareaCalendario();
-        tarea.setTurnoId(turno.getId());
-        tarea.setTenantId(turno.getTenantId());
         // Se fija al anotar para que todos los reintentos usen el mismo evento (Google solo admite a-v y 0-9)
-        tarea.setEventoId("corteo" + UUID.randomUUID().toString().replace("-", ""));
+        String eventoId = "corteo" + UUID.randomUUID().toString().replace("-", "");
+        anotar(AccionCalendario.CREAR, turno.getId(), turno.getTenantId(), eventoId);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void anotarBorrado(Long turnoId) {
+        TareaCalendario creacion = tareas.findByTurnoIdAndAccion(turnoId, AccionCalendario.CREAR).orElse(null);
+        if (creacion == null || tareas.findByTurnoIdAndAccion(turnoId, AccionCalendario.BORRAR).isPresent()) return;
+        if (creacion.getEstado() == EstadoTarea.PENDIENTE) {
+            creacion.setEstado(EstadoTarea.CANCELADA);
+            tareas.save(creacion);
+        }
+        // Aunque figure pendiente, Google pudo haberlo creado y perderse la respuesta: se pide borrarlo igual
+        anotar(AccionCalendario.BORRAR, turnoId, creacion.getTenantId(), creacion.getEventoId());
+    }
+
+    private void anotar(AccionCalendario accion, Long turnoId, String tenantId, String eventoId) {
+        TareaCalendario tarea = new TareaCalendario();
+        tarea.setAccion(accion);
+        tarea.setTurnoId(turnoId);
+        tarea.setTenantId(tenantId);
+        tarea.setEventoId(eventoId);
         tarea.setEstado(EstadoTarea.PENDIENTE);
         tarea.setCreadoAt(LocalDateTime.now());
         tarea.setProximoIntentoAt(tarea.getCreadoAt());

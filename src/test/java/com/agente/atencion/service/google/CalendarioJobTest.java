@@ -1,5 +1,6 @@
 package com.agente.atencion.service.google;
 
+import com.agente.atencion.entity.AccionCalendario;
 import com.agente.atencion.entity.Barbero;
 import com.agente.atencion.entity.EstadoTarea;
 import com.agente.atencion.entity.GoogleConexion;
@@ -63,6 +64,7 @@ class CalendarioJobTest {
         tarea.setTurnoId(7L);
         tarea.setTenantId("sur");
         tarea.setEventoId("corteoabc123");
+        tarea.setAccion(AccionCalendario.CREAR);
         tarea.setEstado(EstadoTarea.PENDIENTE);
         turno = new Turno();
         turno.setServicio("Corte");
@@ -144,6 +146,28 @@ class CalendarioJobTest {
 
         verifyNoInteractions(calendario);
         assertThat(tarea.getEstado()).isEqualTo(EstadoTarea.CANCELADA);
+    }
+
+    @Test
+    void borraElEventoAunqueElTurnoYaNoExista() {
+        tarea.setAccion(AccionCalendario.BORRAR);
+        lenient().when(turnos.findById(7L)).thenReturn(Optional.empty());
+
+        job.procesarPendientes();
+
+        verify(calendario).borrar("a1", "corteoabc123");
+        assertThat(tarea.getEstado()).isEqualTo(EstadoTarea.HECHA);
+    }
+
+    @Test
+    void unBorradoFallidoSeReintenta() {
+        tarea.setAccion(AccionCalendario.BORRAR);
+        doThrow(new IllegalStateException("503")).when(calendario).borrar("a1", "corteoabc123");
+
+        job.procesarPendientes();
+
+        assertThat(tarea.getEstado()).isEqualTo(EstadoTarea.PENDIENTE);
+        assertThat(tarea.getIntentos()).isEqualTo(1);
     }
 
     private void falla(RuntimeException error) {

@@ -91,6 +91,50 @@ class TurnoServiceTest {
     }
 
     @Test
+    void alCancelar_seAnotaElBorradoDelEvento() {
+        Turno turno = turnoExistente();
+        when(turnoRepository.save(turno)).thenReturn(turno);
+
+        service.actualizarEstado("mi-barberia", 7L, "CANCELADO", admin());
+
+        verify(calendarioService).anotarBorrado(7L);
+    }
+
+    @Test
+    void alCompletar_elEventoSeConserva() {
+        Turno turno = turnoExistente();
+        when(turnoRepository.save(turno)).thenReturn(turno);
+
+        service.actualizarEstado("mi-barberia", 7L, "COMPLETADO", admin());
+
+        verifyNoInteractions(calendarioService);
+    }
+
+    @Test
+    void alEliminar_seAnotaElBorradoDelEvento() {
+        turnoExistente();
+
+        service.eliminar("mi-barberia", 7L);
+
+        verify(calendarioService).anotarBorrado(7L);
+    }
+
+    private Turno turnoExistente() {
+        Turno turno = new Turno();
+        turno.setId(7L);
+        turno.setTenantId("mi-barberia");
+        when(turnoRepository.findById(7L)).thenReturn(Optional.of(turno));
+        return turno;
+    }
+
+    private com.agente.atencion.security.UsuarioAutenticado admin() {
+        var admin = org.mockito.Mockito.mock(com.agente.atencion.security.UsuarioAutenticado.class);
+        when(admin.rol()).thenReturn("ADMIN");
+        when(admin.tenantId()).thenReturn("mi-barberia");
+        return admin;
+    }
+
+    @Test
     void sinEmail_noEncola() {
         reservaValida("mi-barberia");
 

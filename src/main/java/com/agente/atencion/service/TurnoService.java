@@ -97,15 +97,17 @@ public class TurnoService {
         return guardado;
     }
 
+    @Transactional
     public boolean eliminar(String tenantId, Long id) {
         boolean eliminado = turnoRepository.findById(id)
             .filter(t -> t.getTenantId().equals(tenantId))
-            .map(t -> { turnoRepository.delete(t); return true; })
+            .map(t -> { turnoRepository.delete(t); calendarioService.anotarBorrado(id); return true; })
             .orElse(false);
         if (eliminado) disponibilidadCache.evictTenant(tenantId);
         return eliminado;
     }
 
+    @Transactional
     public Optional<Turno> actualizarEstado(String tenantId, Long id, String estado, UsuarioAutenticado u) {
         Optional<Turno> actualizado = turnoRepository.findById(id)
             .filter(t -> {
@@ -115,7 +117,11 @@ public class TurnoService {
                 }
                 return "ADMIN".equals(u.rol()) && tenantId.equals(u.tenantId());
             })
-            .map(t -> { t.setEstado(estado); return turnoRepository.save(t); });
+            .map(t -> {
+                t.setEstado(estado);
+                if ("CANCELADO".equals(estado)) calendarioService.anotarBorrado(id);
+                return turnoRepository.save(t);
+            });
         if (actualizado.isPresent()) disponibilidadCache.evictTenant(tenantId);
         return actualizado;
     }

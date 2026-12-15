@@ -16,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -25,6 +26,7 @@ public class PayPalService {
 
     private static final Logger log = LoggerFactory.getLogger(PayPalService.class);
     private static final Set<String> CAPTURA_FALLIDA = Set.of("DECLINED", "FAILED");
+    private static final int HORAS_ANTES_DE_DESCARTAR = 6;
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     public record CheckoutCreado(String referencia, String checkoutUrl) {}
@@ -85,7 +87,12 @@ public class PayPalService {
 
     public void conciliar(Pago orden) {
         if (!props.enabled() || !props.credencialesCargadas() || orden.getExternalId() == null) return;
-        capturarSiAprobada(orden);
+        try {
+            capturarSiAprobada(orden);
+        } catch (PayPalClient.OrdenInexistenteException e) {
+            if (orden.getCreadoAt().isAfter(LocalDateTime.now().minusHours(HORAS_ANTES_DE_DESCARTAR))) throw e;
+            pagoService.marcarRechazado(orden.getReferencia(), orden.getExternalId(), "orden inexistente en PayPal (HTTP 404)");
+        }
     }
 
     public void procesarWebhook(String cuerpo, FirmaWebhook firma) {

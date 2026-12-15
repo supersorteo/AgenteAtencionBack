@@ -205,6 +205,18 @@ class PayPalClientTest {
     }
 
     @Test
+    void obtenerOrden_queYaNoExisteEnPayPal_seDistingueDeUnaCaida() {
+        PayPalClient client = cliente();
+        esperarToken();
+        server.expect(requestTo(BASE + "/v2/checkout/orders/ORD12345"))
+            .andRespond(withStatus(HttpStatus.NOT_FOUND)
+                .body("{\"name\":\"RESOURCE_NOT_FOUND\"}")
+                .contentType(MediaType.APPLICATION_JSON));
+
+        assertThrows(PayPalClient.OrdenInexistenteException.class, () -> client.obtenerOrden("ORD12345"));
+    }
+
+    @Test
     void tokenRechazado_502() {
         PayPalClient client = cliente();
         server.expect(requestTo(BASE + "/v1/oauth2/token"))

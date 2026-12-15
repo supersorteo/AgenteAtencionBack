@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -206,6 +207,39 @@ class PayPalServiceTest {
 
         verify(pagoService).marcarRechazado(eq("ref-1"), eq("ORD12345"), anyString());
         verify(pagoService, never()).confirmarAprobado(any(), any(), any(), any(), any());
+    }
+
+    private Pago ordenCreadaHace(int horas) {
+        Pago p = orden(ProveedorPago.PAYPAL, "ORD12345");
+        p.setCreadoAt(LocalDateTime.now().minusHours(horas));
+        return p;
+    }
+
+    @Test
+    void conciliar_ordenViejaQuePayPalNoConoce_marcaRechazado() {
+        when(client.obtenerOrden("ORD12345")).thenThrow(new PayPalClient.OrdenInexistenteException());
+
+        service.conciliar(ordenCreadaHace(7));
+
+        verify(pagoService).marcarRechazado(eq("ref-1"), eq("ORD12345"), anyString());
+    }
+
+    @Test
+    void conciliar_ordenRecienteQuePayPalNoConoce_noLaDescarta() {
+        when(client.obtenerOrden("ORD12345")).thenThrow(new PayPalClient.OrdenInexistenteException());
+
+        assertThrows(PayPalClient.OrdenInexistenteException.class, () -> service.conciliar(ordenCreadaHace(1)));
+
+        verify(pagoService, never()).marcarRechazado(any(), any(), any());
+    }
+
+    @Test
+    void conciliar_errorDelServidorDePayPal_seReintentaLuego() {
+        when(client.obtenerOrden("ORD12345")).thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "x"));
+
+        assertThrows(ResponseStatusException.class, () -> service.conciliar(ordenCreadaHace(7)));
+
+        verify(pagoService, never()).marcarRechazado(any(), any(), any());
     }
 
     @Test

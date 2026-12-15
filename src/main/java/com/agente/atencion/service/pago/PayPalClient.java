@@ -258,6 +258,13 @@ public class PayPalClient {
         return orden;
     }
 
+    // Hereda el 502 para que el flujo de compra responda igual; solo la conciliación lo distingue
+    public static class OrdenInexistenteException extends ResponseStatusException {
+        public OrdenInexistenteException() {
+            super(HttpStatus.BAD_GATEWAY, "No se pudo comunicar con PayPal.");
+        }
+    }
+
     private <T> T ejecutar(String accion, Supplier<T> llamada) {
         try {
             return llamada.get();
@@ -266,6 +273,9 @@ public class PayPalClient {
             String cuerpo = e.getResponseBodyAsString();
             log.error("PayPal rechazó la solicitud para {}: HTTP {} {}", accion, estado,
                 cuerpo.length() > 300 ? cuerpo.substring(0, 300) : cuerpo);
+            if (estado == 404 && cuerpo.contains("RESOURCE_NOT_FOUND")) {
+                throw new OrdenInexistenteException();
+            }
             if (estado == 422) {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "PayPal no pudo procesar el pago.");
             }

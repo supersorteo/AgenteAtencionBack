@@ -43,6 +43,7 @@ class TurnoServiceTest {
     @Mock TenantConfigService tenantConfigService;
     @Mock DisponibilidadCache disponibilidadCache;
     @Mock CorreoService correoService;
+    @Mock com.agente.atencion.service.google.CalendarioService calendarioService;
     @InjectMocks TurnoService service;
 
     private TurnoCrearRequest request;
@@ -78,6 +79,15 @@ class TurnoServiceTest {
         service.crear("mi-barberia", conEmail(" Cliente@Correo.com "));
 
         verify(correoService).encolarConfirmacionTurno(7L, "cliente@correo.com");
+    }
+
+    @Test
+    void alReservar_seAnotaElEventoDelCalendario() {
+        reservaValida("mi-barberia");
+
+        service.crear("mi-barberia", conEmail(""));
+
+        verify(calendarioService).anotarCreacion(any());
     }
 
     @Test

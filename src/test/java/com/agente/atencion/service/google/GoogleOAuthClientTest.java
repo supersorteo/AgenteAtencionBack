@@ -42,6 +42,14 @@ class GoogleOAuthClientTest {
     }
 
     @Test
+    void unPermisoRevocadoSeDistingueDeUnaCaida() {
+        google.expect(requestTo("https://oauth2.googleapis.com/token"))
+            .andRespond(withStatus(HttpStatus.BAD_REQUEST).body("{\"error\":\"invalid_grant\"}"));
+
+        assertThatThrownBy(() -> cliente.renovar("r1")).isInstanceOf(PermisoRevocadoException.class);
+    }
+
+    @Test
     void laUrlDeAutorizacionPidePermisoSinConexionYLlevaElState() {
         assertThat(cliente.urlDeAutorizacion("abc"))
             .contains("access_type=offline", "prompt=consent", "state=abc", "calendar.events")

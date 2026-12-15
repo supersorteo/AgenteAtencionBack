@@ -51,7 +51,8 @@ class ReservaAgenteIntegrationTest {
     @Import({ReservaAgenteService.class, DisponibilidadService.class, NegocioTools.class, TurnoController.class,
             com.agente.atencion.service.TurnoService.class, com.agente.atencion.service.TenantConfigService.class,
             com.agente.atencion.service.DisponibilidadCache.class,
-            com.agente.atencion.service.CorreoService.class})
+            com.agente.atencion.service.CorreoService.class,
+            com.agente.atencion.service.google.CalendarioService.class})
     static class Config {
         @Bean DataSource dataSource() {
             return new DriverManagerDataSource("jdbc:h2:mem:reservas-agente;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000", "sa", "");

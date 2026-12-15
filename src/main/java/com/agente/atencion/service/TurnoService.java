@@ -5,6 +5,7 @@ import com.agente.atencion.entity.Tenant;
 import com.agente.atencion.entity.Turno;
 import com.agente.atencion.repository.BarberoRepository;
 import com.agente.atencion.repository.TurnoRepository;
+import com.agente.atencion.service.google.CalendarioService;
 import com.agente.atencion.security.UsuarioAutenticado;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -27,6 +28,7 @@ public class TurnoService {
     @Autowired private TenantConfigService tenantConfigService;
     @Autowired private DisponibilidadCache disponibilidadCache;
     @Autowired private CorreoService correoService;
+    @Autowired private CalendarioService calendarioService;
 
     @Transactional
     public Turno crear(String tenantId, TurnoCrearRequest request) {
@@ -69,6 +71,7 @@ public class TurnoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El horario ya no está disponible. Por favor elegí otro.");
         }
         disponibilidadCache.evictTenant(tenantId);
+        calendarioService.anotarCreacion(guardado);
         // La demo es pública: con ella cualquiera podría mandar correos a terceros
         if (guardado.getEmail() != null && !SuscripcionService.DEMO_SLUG.equals(tenantId)) {
             correoService.encolarConfirmacionTurno(guardado.getId(), guardado.getEmail());

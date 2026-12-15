@@ -1,0 +1,47 @@
+package com.agente.atencion.service.google;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+
+@Component
+public class GoogleCalendarClient {
+
+    private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+
+    private final RestClient http;
+
+    @Autowired
+    public GoogleCalendarClient() {
+        this(GoogleOAuthClient.builderConTimeouts());
+    }
+
+    GoogleCalendarClient(RestClient.Builder builder) {
+        this.http = builder.build();
+    }
+
+    public void crear(String accessToken, String eventoId, String titulo,
+                      LocalDateTime inicio, LocalDateTime fin, ZoneId zona) {
+        try {
+            http.post().uri("https://www.googleapis.com/calendar/v3/calendars/primary/events")
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("id", eventoId, "summary", titulo,
+                    "start", momento(inicio, zona), "end", momento(fin, zona)))
+                .retrieve().toBodilessEntity();
+        } catch (HttpClientErrorException.Conflict yaExiste) {
+            // Un intento anterior sí llegó a Google: con el mismo identificador no se duplica
+        }
+    }
+
+    private static Map<String, String> momento(LocalDateTime cuando, ZoneId zona) {
+        return Map.of("dateTime", cuando.format(FECHA_HORA), "timeZone", zona.getId());
+    }
+}

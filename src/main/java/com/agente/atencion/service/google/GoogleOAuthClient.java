@@ -12,6 +12,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
@@ -45,7 +46,7 @@ public class GoogleOAuthClient {
         this.redirectUri = redirectUri;
     }
 
-    private static RestClient.Builder builderConTimeouts() {
+    static RestClient.Builder builderConTimeouts() {
         JdkClientHttpRequestFactory fabrica = new JdkClientHttpRequestFactory(
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
         fabrica.setReadTimeout(Duration.ofSeconds(15));
@@ -87,6 +88,25 @@ public class GoogleOAuthClient {
         } catch (RestClientException e) {
             log.warn("Google rechazó el canje del código: {}", e.getClass().getSimpleName());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Google no confirmó la autorización. Probá de nuevo.");
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Acceso(@JsonProperty("access_token") String accessToken) {}
+
+    public String renovar(String refreshToken) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("refresh_token", refreshToken);
+        form.add("client_id", clientId);
+        form.add("client_secret", clientSecret);
+        form.add("grant_type", "refresh_token");
+        try {
+            return http.post().uri("https://oauth2.googleapis.com/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form)
+                .retrieve().body(Acceso.class).accessToken();
+        } catch (HttpClientErrorException e) {
+            if (e.getResponseBodyAsString().contains("invalid_grant")) throw new PermisoRevocadoException();
+            throw e;
         }
     }
 

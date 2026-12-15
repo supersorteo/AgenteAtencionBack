@@ -80,6 +80,28 @@ class CalendarioServiceTest {
         verify(tareas, never()).save(any());
     }
 
+    @Test
+    void reasignarDosVecesReutilizaLaMismaTarea() {
+        creacion(EstadoTarea.HECHA);
+        TareaCalendario anterior = new TareaCalendario();
+        anterior.setEstado(EstadoTarea.HECHA);
+        anterior.setIntentos(3);
+        when(tareas.findByTurnoIdAndAccion(7L, AccionCalendario.ACTUALIZAR)).thenReturn(Optional.of(anterior));
+
+        service.anotarActualizacion(7L);
+
+        verify(tareas).save(anterior);
+        assertThat(anterior.getEstado()).isEqualTo(EstadoTarea.PENDIENTE);
+        assertThat(anterior.getIntentos()).isZero();
+    }
+
+    @Test
+    void reasignarUnTurnoSinEventoNoAnotaNada() {
+        service.anotarActualizacion(7L);
+
+        verify(tareas, never()).save(any());
+    }
+
     private TareaCalendario creacion(EstadoTarea estado) {
         TareaCalendario tarea = new TareaCalendario();
         tarea.setTurnoId(7L);

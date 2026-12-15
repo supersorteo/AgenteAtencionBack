@@ -65,6 +65,18 @@ class GoogleCalendarClientTest {
         google.verify();
     }
 
+    @Test
+    void actualizaSoloElTitulo() {
+        google.expect(requestTo(URL + "/corteoabc"))
+            .andExpect(method(HttpMethod.PATCH))
+            .andExpect(jsonPath("$.summary").value("Corte - Juan (con Ana)"))
+            .andRespond(withSuccess());
+
+        cliente.actualizarTitulo("a1", "corteoabc", "Corte - Juan (con Ana)");
+
+        google.verify();
+    }
+
     private void crear() {
         cliente.crear("a1", "corteoabc", "Corte - Juan", LocalDateTime.of(2026, 12, 20, 10, 0),
             LocalDateTime.of(2026, 12, 20, 10, 30), ZoneId.of("America/Montevideo"));

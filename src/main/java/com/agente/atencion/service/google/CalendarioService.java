@@ -33,6 +33,17 @@ public class CalendarioService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    public void anotarActualizacion(Long turnoId) {
+        TareaCalendario creacion = tareas.findByTurnoIdAndAccion(turnoId, AccionCalendario.CREAR).orElse(null);
+        if (creacion == null || creacion.getEstado() == EstadoTarea.CANCELADA
+                || creacion.getEstado() == EstadoTarea.FALLIDA) return;
+        // Hay una sola fila por turno y acción: un segundo cambio la vuelve a dejar pendiente
+        TareaCalendario tarea = tareas.findByTurnoIdAndAccion(turnoId, AccionCalendario.ACTUALIZAR)
+            .orElseGet(TareaCalendario::new);
+        pendiente(tarea, AccionCalendario.ACTUALIZAR, turnoId, creacion.getTenantId(), creacion.getEventoId());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public void anotarBorrado(Long turnoId) {
         TareaCalendario creacion = tareas.findByTurnoIdAndAccion(turnoId, AccionCalendario.CREAR).orElse(null);
         if (creacion == null || tareas.findByTurnoIdAndAccion(turnoId, AccionCalendario.BORRAR).isPresent()) return;
@@ -45,7 +56,12 @@ public class CalendarioService {
     }
 
     private void anotar(AccionCalendario accion, Long turnoId, String tenantId, String eventoId) {
-        TareaCalendario tarea = new TareaCalendario();
+        pendiente(new TareaCalendario(), accion, turnoId, tenantId, eventoId);
+    }
+
+    private void pendiente(TareaCalendario tarea, AccionCalendario accion, Long turnoId, String tenantId, String eventoId) {
+        tarea.setIntentos(0);
+        tarea.setError(null);
         tarea.setAccion(accion);
         tarea.setTurnoId(turnoId);
         tarea.setTenantId(tenantId);

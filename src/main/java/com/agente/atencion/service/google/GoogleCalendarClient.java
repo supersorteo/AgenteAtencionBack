@@ -41,6 +41,18 @@ public class GoogleCalendarClient {
         }
     }
 
+    public void actualizarTitulo(String accessToken, String eventoId, String titulo) {
+        try {
+            http.patch().uri("https://www.googleapis.com/calendar/v3/calendars/primary/events/{id}", eventoId)
+                .header("Authorization", "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("summary", titulo))
+                .retrieve().toBodilessEntity();
+        } catch (HttpClientErrorException.Gone borradoPorElDueno) {
+            // Un 404 sí se reintenta: la creación puede estar todavía pendiente
+        }
+    }
+
     public void borrar(String accessToken, String eventoId) {
         try {
             http.delete().uri("https://www.googleapis.com/calendar/v3/calendars/primary/events/{id}", eventoId)

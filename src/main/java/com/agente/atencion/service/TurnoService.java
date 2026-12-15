@@ -93,6 +93,7 @@ public class TurnoService {
         }
         t.setBarberoId(nuevoBarberoId);
         Turno guardado = turnoRepository.save(t);
+        calendarioService.anotarActualizacion(id);
         disponibilidadCache.evictTenant(tenantId);
         return guardado;
     }

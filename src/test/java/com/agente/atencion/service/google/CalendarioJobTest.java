@@ -170,6 +170,16 @@ class CalendarioJobTest {
         assertThat(tarea.getIntentos()).isEqualTo(1);
     }
 
+    @Test
+    void alReasignarSoloCambiaElTituloConElBarberoActual() {
+        tarea.setAccion(AccionCalendario.ACTUALIZAR);
+
+        job.procesarPendientes();
+
+        verify(calendario).actualizarTitulo("a1", "corteoabc123", "Corte - Juan (con Pedro)");
+        assertThat(tarea.getEstado()).isEqualTo(EstadoTarea.HECHA);
+    }
+
     private void falla(RuntimeException error) {
         doThrow(error).when(calendario).crear(any(), any(), any(), any(), any(), any());
     }

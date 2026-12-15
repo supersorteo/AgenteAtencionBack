@@ -119,6 +119,17 @@ class TurnoServiceTest {
         verify(calendarioService).anotarBorrado(7L);
     }
 
+    @Test
+    void alReasignar_seAnotaLaActualizacionDelEvento() {
+        Turno turno = turnoExistente();
+        when(barberoRepository.bloquearParaReserva("mi-barberia", 2L)).thenReturn(Optional.of(new Barbero()));
+        when(turnoRepository.save(turno)).thenReturn(turno);
+
+        service.reasignar("mi-barberia", 7L, 2L);
+
+        verify(calendarioService).anotarActualizacion(7L);
+    }
+
     private Turno turnoExistente() {
         Turno turno = new Turno();
         turno.setId(7L);

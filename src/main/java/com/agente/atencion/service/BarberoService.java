@@ -4,6 +4,7 @@ import com.agente.atencion.entity.Barbero;
 import com.agente.atencion.entity.HorarioBarbero;
 import com.agente.atencion.repository.*;
 import com.agente.atencion.security.AuthCacheService;
+import com.agente.atencion.service.google.CalendarioService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class BarberoService {
     @Autowired private UsuarioRepository usuarioRepository;
     @Autowired private AuthCacheService authCache;
     @Autowired private PlanLimitesService planLimites;
+    @Autowired private CalendarioService calendarioService;
 
     @Transactional
     @CacheEvict(value = "barberos", key = "#tenantId")
@@ -41,6 +43,7 @@ public class BarberoService {
     @Transactional
     @CacheEvict(value = "barberos", key = "#tenantId")
     public void eliminarConCascade(String tenantId, Long id) {
+        turnoRepository.findByBarberoId(id).forEach(turno -> calendarioService.anotarBorrado(turno.getId()));
         turnoRepository.deleteByBarberoId(id);
         bloqueoRepository.deleteByBarberoId(id);
         horarioRepository.deleteByBarberoId(id);

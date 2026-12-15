@@ -84,8 +84,11 @@ public class CalendarioJob {
     private void ejecutar(TareaCalendario tarea, Turno turno, GoogleConexion conexion) {
         try {
             String acceso = oauth.renovar(cifrador.descifrar(conexion.getRefreshToken()));
-            if (tarea.getAccion() == AccionCalendario.BORRAR) calendario.borrar(acceso, tarea.getEventoId());
-            else crear(acceso, tarea, turno);
+            switch (tarea.getAccion()) {
+                case CREAR -> crear(acceso, tarea, turno);
+                case ACTUALIZAR -> calendario.actualizarTitulo(acceso, tarea.getEventoId(), titulo(turno));
+                case BORRAR -> calendario.borrar(acceso, tarea.getEventoId());
+            }
             tarea.setEstado(EstadoTarea.HECHA);
             tarea.setError(null);
         } catch (PermisoRevocadoException e) {

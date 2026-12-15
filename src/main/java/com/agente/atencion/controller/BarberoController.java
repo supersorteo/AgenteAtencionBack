@@ -115,6 +115,66 @@ public class BarberoController {
         return ResponseEntity.ok().build();
     }
 
+    record EmailRequest(@jakarta.validation.constraints.Email @jakarta.validation.constraints.Size(max = 120) String email) {}
+
+    @GetMapping("/{tenantId}/{id}/email")
+    public ResponseEntity<Map<String, String>> emailDeBarbero(@PathVariable String tenantId, @PathVariable Long id,
+                                                              Authentication auth) {
+        if (!AuthUtils.isAdmin(auth, tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        return leerEmail(tenantId, id);
+    }
+
+    @PutMapping("/{tenantId}/{id}/email")
+    public ResponseEntity<Void> guardarEmailDeBarbero(@PathVariable String tenantId, @PathVariable Long id,
+                                                      @jakarta.validation.Valid @RequestBody EmailRequest request,
+                                                      Authentication auth) {
+        if (!AuthUtils.isAdmin(auth, tenantId) || DEMO_SLUG.equals(tenantId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return guardarEmail(tenantId, id, request);
+    }
+
+    // Cada barbero administra su propio email de avisos
+    @GetMapping("/{tenantId}/mi-email")
+    public ResponseEntity<Map<String, String>> miEmail(@PathVariable String tenantId, Authentication auth) {
+        UsuarioAutenticado u = barberoAutenticado(auth, tenantId);
+        if (u == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        return leerEmail(tenantId, u.barberoId());
+    }
+
+    @PutMapping("/{tenantId}/mi-email")
+    public ResponseEntity<Void> guardarMiEmail(@PathVariable String tenantId,
+                                               @jakarta.validation.Valid @RequestBody EmailRequest request,
+                                               Authentication auth) {
+        UsuarioAutenticado u = barberoAutenticado(auth, tenantId);
+        if (u == null || DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        return guardarEmail(tenantId, u.barberoId(), request);
+    }
+
+    private UsuarioAutenticado barberoAutenticado(Authentication auth, String tenantId) {
+        if (auth == null || !(auth.getPrincipal() instanceof UsuarioAutenticado u)) return null;
+        return u.barberoId() != null && tenantId.equals(u.tenantId()) ? u : null;
+    }
+
+    private ResponseEntity<Map<String, String>> leerEmail(String tenantId, Long barberoId) {
+        return barberoRepository.findById(barberoId)
+            .filter(b -> b.getTenantId().equals(tenantId))
+            .map(b -> ResponseEntity.ok(Map.of("email", b.getEmail() == null ? "" : b.getEmail())))
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    private ResponseEntity<Void> guardarEmail(String tenantId, Long barberoId, EmailRequest request) {
+        return barberoRepository.findById(barberoId)
+            .filter(b -> b.getTenantId().equals(tenantId))
+            .map(b -> {
+                String email = request.email() == null ? "" : request.email().trim();
+                b.setEmail(email.isEmpty() ? null : email);
+                barberoRepository.save(b);
+                return ResponseEntity.noContent().<Void>build();
+            })
+            .orElseGet(() -> ResponseEntity.notFound().<Void>build());
+    }
+
     // Barbero actualiza su propio perfil (solo foto y especialidad)
     @PatchMapping("/{tenantId}/mi-perfil")
     @CacheEvict(value = "barberos", key = "#tenantId")

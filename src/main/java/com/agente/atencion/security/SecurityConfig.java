@@ -51,6 +51,7 @@ public class SecurityConfig {
                     "/api/pagos/webhook/paypal").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/pagos/orden/*").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/google/callback").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/superadmin/tenants/barberia-demo/reset").permitAll()
                 .requestMatchers("/api/superadmin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/v1/superadmin/**").hasRole("SUPER_ADMIN")

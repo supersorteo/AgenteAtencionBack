@@ -74,5 +74,4 @@ Con la app de Google en modo de prueba, solo entran los usuarios de prueba y el 
 - Un calendario por barbería.
 - Los cambios hechos en Google no vuelven a Corteo.
 - Los turnos anteriores a la conexión no se copian.
-- Eliminar una barbería desde el superadmin no borra su conexión con Google.
 - Las tareas programadas suponen un solo servidor. Una reasignación simultánea con el envío de la anterior podría dejar el título viejo.

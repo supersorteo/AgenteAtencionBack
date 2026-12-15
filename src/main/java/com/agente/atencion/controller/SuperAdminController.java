@@ -60,6 +60,9 @@ public class SuperAdminController {
     @org.springframework.beans.factory.annotation.Autowired
     private DemoResetService demoResetService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.agente.atencion.service.google.GoogleConexionService googleConexiones;
+
     @Value("${app.demo.reset-token:}")
     private String demoResetToken;
 
@@ -252,6 +255,8 @@ public class SuperAdminController {
         List<Long> barberoIds = barberoRepo.findByTenantId(slug)
             .stream().map(Barbero::getId).toList();
         if (!barberoIds.isEmpty()) horarioRepo.deleteByBarberoIdIn(barberoIds);
+
+        googleConexiones.desconectar(slug);
 
         // Resto en orden: hijos primero, tenant al final
         bloqueoRepo.deleteByTenantId(slug);

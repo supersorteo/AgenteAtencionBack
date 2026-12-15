@@ -36,6 +36,7 @@ class AislamientoTenantTest {
     private static final String B = "barberia-b";
 
     @Mock ServicioRepository servicioRepository;
+    @Mock com.agente.atencion.service.PlanLimitesService planLimites;
     @Mock BloqueoHorarioRepository bloqueoRepository;
     @Mock BarberoRepository barberoRepository;
     @Mock HorarioBarberoRepository horarioRepository;

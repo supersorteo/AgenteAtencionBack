@@ -105,7 +105,7 @@ class RegistroServiceTest {
         RegistroResponse res = sut.registrar(req);
 
         assertThat(res.slug()).isEqualTo("mi-barberia");
-        verify(codigoRepo).save(argThat(c -> c.getCodigo().startsWith("TRL-")));
+        verify(codigoRepo, times(2)).save(argThat(c -> c.getCodigo().startsWith("TRL-")));
     }
 
     @Test
@@ -190,7 +190,7 @@ class RegistroServiceTest {
 
         assertThat(res.slug()).isEqualTo("mi-barberia");
         assertThat(res.username()).isEqualTo("juan");
-        verify(tenantRepo).save(argThat(t -> t.getId().equals("mi-barberia")));
+        verify(tenantRepo, times(2)).save(argThat(t -> t.getId().equals("mi-barberia")));
         verify(configRepo).save(argThat(c -> c.getTenantId().equals("mi-barberia")));
         verify(usuarioRepo).save(argThat(u -> u.getRol().equals("ADMIN") && u.getTenantId().equals("mi-barberia")));
         verify(codigoRepo).save(argThat(c -> c.isUsado() && "juan".equals(c.getUsadoPorUsername())));

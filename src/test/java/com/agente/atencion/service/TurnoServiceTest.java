@@ -44,6 +44,7 @@ class TurnoServiceTest {
     @Mock DisponibilidadCache disponibilidadCache;
     @Mock CorreoService correoService;
     @Mock com.agente.atencion.service.google.CalendarioService calendarioService;
+    @Mock AvisoTurnoService avisos;
     @InjectMocks TurnoService service;
 
     private TurnoCrearRequest request;
@@ -98,6 +99,51 @@ class TurnoServiceTest {
         service.actualizarEstado("mi-barberia", 7L, "CANCELADO", admin());
 
         verify(calendarioService).anotarBorrado(7L);
+    }
+
+    @Test
+    void alCancelarElAdmin_seAvisaAlBarbero() {
+        Turno turno = turnoExistente();
+        when(turnoRepository.save(turno)).thenReturn(turno);
+
+        service.actualizarEstado("mi-barberia", 7L, "CANCELADO", admin());
+
+        verify(avisos).turnoCancelado(turno, false);
+    }
+
+    @Test
+    void alCancelarElBarbero_seAvisaALaBarberia() {
+        Turno turno = turnoExistente();
+        turno.setBarberoId(3L);
+        when(turnoRepository.save(turno)).thenReturn(turno);
+        var barbero = org.mockito.Mockito.mock(com.agente.atencion.security.UsuarioAutenticado.class);
+        when(barbero.rol()).thenReturn("BARBERO");
+        when(barbero.barberoId()).thenReturn(3L);
+
+        service.actualizarEstado("mi-barberia", 7L, "CANCELADO", barbero);
+
+        verify(avisos).turnoCancelado(turno, true);
+    }
+
+    @Test
+    void alCompletar_noSeAvisa() {
+        Turno turno = turnoExistente();
+        when(turnoRepository.save(turno)).thenReturn(turno);
+
+        service.actualizarEstado("mi-barberia", 7L, "COMPLETADO", admin());
+
+        verifyNoInteractions(avisos);
+    }
+
+    @Test
+    void alReasignar_seAvisaAlBarberoNuevo() {
+        Turno turno = turnoExistente();
+        when(barberoRepository.bloquearParaReserva("mi-barberia", 2L)).thenReturn(Optional.of(new Barbero()));
+        when(turnoRepository.save(turno)).thenReturn(turno);
+
+        service.reasignar("mi-barberia", 7L, 2L);
+
+        verify(avisos).turnoAsignado(turno);
     }
 
     @Test

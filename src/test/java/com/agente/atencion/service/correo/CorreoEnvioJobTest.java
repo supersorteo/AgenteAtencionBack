@@ -46,6 +46,7 @@ class CorreoEnvioJobTest {
     @Mock EnviadorCorreo enviador;
     @Mock TurnoRepository turnos;
     @Mock TenantRepository tenants;
+    @Mock com.agente.atencion.repository.BarberoRepository barberos;
     @Mock TenantClockService relojes;
 
     private CorreoEnvioJob job;
@@ -53,7 +54,7 @@ class CorreoEnvioJobTest {
     @BeforeEach
     void preparar() {
         Clock reloj = Clock.fixed(Instant.parse("2026-12-14T12:00:00Z"), ZoneOffset.UTC);
-        job = new CorreoEnvioJob(correos, pagos, turnos, tenants, relojes, enviador, reloj);
+        job = new CorreoEnvioJob(correos, pagos, turnos, tenants, barberos, relojes, enviador, reloj);
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.agente.atencion.entity.Correo;
 import com.agente.atencion.entity.EstadoCorreo;
 import com.agente.atencion.entity.EstadoPago;
 import com.agente.atencion.entity.Turno;
+import com.agente.atencion.repository.BarberoRepository;
 import com.agente.atencion.repository.CorreoRepository;
 import com.agente.atencion.repository.PagoRepository;
 import com.agente.atencion.repository.TenantRepository;
@@ -38,22 +39,26 @@ public class CorreoEnvioJob {
     private final PagoRepository pagos;
     private final TurnoRepository turnos;
     private final TenantRepository tenants;
+    private final BarberoRepository barberos;
     private final TenantClockService relojes;
     private final EnviadorCorreo enviador;
     private final Clock reloj;
 
     @Autowired
     public CorreoEnvioJob(CorreoRepository correos, PagoRepository pagos, TurnoRepository turnos,
-                          TenantRepository tenants, TenantClockService relojes, EnviadorCorreo enviador) {
-        this(correos, pagos, turnos, tenants, relojes, enviador, Clock.systemDefaultZone());
+                          TenantRepository tenants, BarberoRepository barberos, TenantClockService relojes,
+                          EnviadorCorreo enviador) {
+        this(correos, pagos, turnos, tenants, barberos, relojes, enviador, Clock.systemDefaultZone());
     }
 
     CorreoEnvioJob(CorreoRepository correos, PagoRepository pagos, TurnoRepository turnos,
-                   TenantRepository tenants, TenantClockService relojes, EnviadorCorreo enviador, Clock reloj) {
+                   TenantRepository tenants, BarberoRepository barberos, TenantClockService relojes,
+                   EnviadorCorreo enviador, Clock reloj) {
         this.correos = correos;
         this.pagos = pagos;
         this.turnos = turnos;
         this.tenants = tenants;
+        this.barberos = barberos;
         this.relojes = relojes;
         this.enviador = enviador;
         this.reloj = reloj;
@@ -99,14 +104,50 @@ public class CorreoEnvioJob {
                 .map(turno -> avisoDeTurno(turno, "Turno confirmado en ", "Tu turno quedó reservado."));
             case RECORDATORIO_TURNO -> turnoVigente(correo)
                 .map(turno -> avisoDeTurno(turno, "Recordatorio de tu turno en ", "Te recordamos tu turno."));
+            case AVISO_RESERVA -> turnoDelAviso(correo)
+                .filter(turno -> !"CANCELADO".equals(turno.getEstado()))
+                .filter(turno -> turno.getBarberoId().equals(barberoDelAviso(correo)))
+                .map(turno -> avisoALaBarberia(turno, "Nueva reserva en ", "Tenés una nueva reserva."));
+            case AVISO_CANCELACION -> turnoDelAviso(correo)
+                .filter(turno -> "CANCELADO".equals(turno.getEstado()))
+                .map(turno -> avisoALaBarberia(turno, "Reserva cancelada en ", "Se canceló una reserva."));
         };
     }
 
     private Optional<Turno> turnoVigente(Correo correo) {
         return turnos.findById(Long.valueOf(correo.getReferencia()))
             .filter(turno -> !"CANCELADO".equals(turno.getEstado()))
-            .filter(turno -> turno.getFecha().atTime(LocalTime.parse(turno.getHora()))
-                .atZone(relojes.clockFor(turno.getTenantId()).getZone()).toInstant().isAfter(reloj.instant()));
+            .filter(this::todaviaNoEmpezo);
+    }
+
+    // La referencia de un aviso es "turnoId" o "turnoId:barberoId"
+    private Optional<Turno> turnoDelAviso(Correo correo) {
+        return turnos.findById(Long.valueOf(correo.getReferencia().split(":")[0])).filter(this::todaviaNoEmpezo);
+    }
+
+    private Long barberoDelAviso(Correo correo) {
+        String[] partes = correo.getReferencia().split(":");
+        return partes.length > 1 ? Long.valueOf(partes[1]) : null;
+    }
+
+    private boolean todaviaNoEmpezo(Turno turno) {
+        return turno.getFecha().atTime(LocalTime.parse(turno.getHora()))
+            .atZone(relojes.clockFor(turno.getTenantId()).getZone()).toInstant().isAfter(reloj.instant());
+    }
+
+    // El asunto no lleva texto escrito por quien reserva: solo el cuerpo, que ve únicamente el personal del negocio
+    private Mensaje avisoALaBarberia(Turno turno, String asunto, String encabezado) {
+        String negocio = tenants.findById(turno.getTenantId()).map(t -> t.getNombre()).orElse("tu barbería");
+        String barbero = turno.getBarberoId() == null ? "—"
+            : barberos.findById(turno.getBarberoId()).map(b -> b.getNombre()).orElse("—");
+        String telefono = turno.getTelefono() == null || turno.getTelefono().isBlank() ? "—" : turno.getTelefono();
+        return new Mensaje(asunto + negocio,
+            encabezado + "\n\nCliente: " + turno.getPaciente()
+                + "\nTeléfono: " + telefono
+                + "\nServicio: " + turno.getServicio()
+                + "\nFecha: " + turno.getFecha().format(DIA)
+                + "\nHora: " + turno.getHora()
+                + "\nBarbero: " + barbero);
     }
 
     // Sin el nombre del cliente ni otro texto que escriba quien reserva

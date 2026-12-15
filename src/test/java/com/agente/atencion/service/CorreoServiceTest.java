@@ -45,6 +45,36 @@ class CorreoServiceTest {
     }
 
     @Test
+    void aviso_seEncolaConSuReferencia() {
+        service.encolarAviso(TipoCorreo.AVISO_RESERVA, "7:3", "barbero@correo.com");
+
+        ArgumentCaptor<Correo> correo = ArgumentCaptor.forClass(Correo.class);
+        verify(correos).save(correo.capture());
+        assertThat(correo.getValue().getTipo()).isEqualTo(TipoCorreo.AVISO_RESERVA);
+        assertThat(correo.getValue().getReferencia()).isEqualTo("7:3");
+        assertThat(correo.getValue().getDestinatario()).isEqualTo("barbero@correo.com");
+    }
+
+    @Test
+    void aviso_repetidoNoSeEncolaDosVeces() {
+        when(correos.existsByTipoAndReferencia(TipoCorreo.AVISO_CANCELACION, "7")).thenReturn(true);
+
+        service.encolarAviso(TipoCorreo.AVISO_CANCELACION, "7", "barbero@correo.com");
+
+        verify(correos, never()).save(any());
+    }
+
+    @Test
+    void aviso_conElTopePorHoraAlcanzadoNoSeEncola() {
+        when(correos.countByDestinatarioAndTipoAndCreadoAtAfter(eq("barbero@correo.com"), eq(TipoCorreo.AVISO_RESERVA), any()))
+            .thenReturn((long) CorreoService.MAXIMO_AVISOS_POR_HORA);
+
+        service.encolarAviso(TipoCorreo.AVISO_RESERVA, "8:3", "barbero@correo.com");
+
+        verify(correos, never()).save(any());
+    }
+
+    @Test
     void recordatorio_soloSiElTurnoTuvoConfirmacion() {
         service.encolarRecordatorio(7L, "a@correo.com");
 

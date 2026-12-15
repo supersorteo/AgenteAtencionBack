@@ -17,6 +17,7 @@ public class CorreoService {
 
     private static final Logger log = LoggerFactory.getLogger(CorreoService.class);
     static final int MAXIMO_CONFIRMACIONES_POR_DIA = 3;
+    static final int MAXIMO_AVISOS_POR_HORA = 20;
 
     private final CorreoRepository correos;
 
@@ -34,6 +35,19 @@ public class CorreoService {
             return;
         }
         encolar(TipoCorreo.CONFIRMACION_TURNO, String.valueOf(turnoId), destinatario);
+    }
+
+    // Reservar no requiere cuenta: el tope por hora evita inundar la casilla de un barbero con reservas falsas
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void encolarAviso(TipoCorreo tipo, String referencia, String destinatario) {
+        if (correos.existsByTipoAndReferencia(tipo, referencia)) return;
+        long recientes = correos.countByDestinatarioAndTipoAndCreadoAtAfter(
+            destinatario, tipo, LocalDateTime.now().minusHours(1));
+        if (recientes >= MAXIMO_AVISOS_POR_HORA) {
+            log.warn("Aviso {} {} omitido: tope por hora para el destinatario", tipo, referencia);
+            return;
+        }
+        encolar(tipo, referencia, destinatario);
     }
 
     // Exigir la confirmación previa hereda el tope diario y la exclusión de la demo

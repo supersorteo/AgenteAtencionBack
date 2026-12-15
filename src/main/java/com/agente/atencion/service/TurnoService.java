@@ -29,6 +29,7 @@ public class TurnoService {
     @Autowired private DisponibilidadCache disponibilidadCache;
     @Autowired private CorreoService correoService;
     @Autowired private CalendarioService calendarioService;
+    @Autowired private AvisoTurnoService avisos;
 
     @Transactional
     public Turno crear(String tenantId, TurnoCrearRequest request) {
@@ -72,6 +73,7 @@ public class TurnoService {
         }
         disponibilidadCache.evictTenant(tenantId);
         calendarioService.anotarCreacion(guardado);
+        avisos.turnoAsignado(guardado);
         // La demo es pública: con ella cualquiera podría mandar correos a terceros
         if (guardado.getEmail() != null && !SuscripcionService.DEMO_SLUG.equals(tenantId)) {
             correoService.encolarConfirmacionTurno(guardado.getId(), guardado.getEmail());
@@ -94,6 +96,7 @@ public class TurnoService {
         t.setBarberoId(nuevoBarberoId);
         Turno guardado = turnoRepository.save(t);
         calendarioService.anotarActualizacion(id);
+        avisos.turnoAsignado(guardado);
         disponibilidadCache.evictTenant(tenantId);
         return guardado;
     }
@@ -120,7 +123,10 @@ public class TurnoService {
             })
             .map(t -> {
                 t.setEstado(estado);
-                if ("CANCELADO".equals(estado)) calendarioService.anotarBorrado(id);
+                if ("CANCELADO".equals(estado)) {
+                    calendarioService.anotarBorrado(id);
+                    avisos.turnoCancelado(t, "BARBERO".equals(u.rol()));
+                }
                 return turnoRepository.save(t);
             });
         if (actualizado.isPresent()) disponibilidadCache.evictTenant(tenantId);

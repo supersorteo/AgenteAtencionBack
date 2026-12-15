@@ -51,7 +51,7 @@ class ReservaAgenteIntegrationTest {
     @Import({ReservaAgenteService.class, DisponibilidadService.class, NegocioTools.class, TurnoController.class,
             com.agente.atencion.service.TurnoService.class, com.agente.atencion.service.TenantConfigService.class,
             com.agente.atencion.service.DisponibilidadCache.class,
-            com.agente.atencion.service.CorreoService.class,
+            com.agente.atencion.service.CorreoService.class, com.agente.atencion.service.AvisoTurnoService.class,
             com.agente.atencion.service.google.CalendarioService.class})
     static class Config {
         @Bean DataSource dataSource() {

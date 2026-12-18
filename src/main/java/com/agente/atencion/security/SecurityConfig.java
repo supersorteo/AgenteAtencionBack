@@ -71,6 +71,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/chat/**").permitAll()
                 // La API pública exige la autoridad que solo concede ApiKeyFilter: si el filtro no actúa, se deniega
                 .requestMatchers("/api/public/v1/**").hasAuthority(ApiKeyFilter.AUTORIDAD)
+                .requestMatchers(HttpMethod.GET, "/api/public/openapi.json", "/api/public/openapi.json/**", "/api/public/docs", "/api/public/docs/**", "/api/public/swagger-ui/**", "/swagger-ui/**", "/webjars/swagger-ui/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/sitemap.xml", "/api/v1/public/seo/*").permitAll()
                 // Landing: GET de catálogo y disponibilidad sin auth
                 .requestMatchers(HttpMethod.GET,

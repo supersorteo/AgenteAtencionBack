@@ -1,5 +1,6 @@
 package com.agente.atencion.controller.publicapi;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,15 +27,16 @@ public final class PublicApiDtos {
     public record AvailabilityResponse(LocalDate date, String service, List<SlotItem> slots) {}
 
     public record BookingRequest(
-        @NotNull Long barberId,
-        @NotBlank @Size(max = 100) String service,
-        @NotNull LocalDate date,
-        @NotBlank @Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d$", message = "formato HH:mm") String time,
-        @NotBlank @Size(max = 100) String customerName,
-        @Size(max = 30) String customerPhone,
-        @Email @Size(max = 120) String customerEmail
+        @Schema(description = "Id del barbero (ver /barbers).", example = "21") @NotNull Long barberId,
+        @Schema(description = "Nombre exacto del servicio.", example = "Corte clásico") @NotBlank @Size(max = 100) String service,
+        @Schema(description = "Fecha AAAA-MM-DD.", example = "2027-01-15") @NotNull LocalDate date,
+        @Schema(description = "Hora HH:mm, uno de los horarios de /availability.", example = "10:30") @NotBlank @Pattern(regexp = "^([01]\\d|2[0-3]):[0-5]\\d$", message = "formato HH:mm") String time,
+        @Schema(example = "Juan Pérez") @NotBlank @Size(max = 100) String customerName,
+        @Schema(description = "Opcional. Con prefijo de país.", example = "+59899123456") @Size(max = 30) String customerPhone,
+        @Schema(description = "Opcional. Si se envía, recibe la confirmación por correo.", example = "juan@example.com") @Email @Size(max = 120) String customerEmail
     ) {}
 
-    public record BookingResponse(Long id, String status, String service, LocalDate date, String time, String endTime,
+    public record BookingResponse(Long id,
+                                  @Schema(allowableValues = {"BOOKED", "COMPLETED", "CANCELLED"}) String status, String service, LocalDate date, String time, String endTime,
                                   Long barberId, String barberName, String customerName) {}
 }

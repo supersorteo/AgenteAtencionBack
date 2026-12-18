@@ -23,7 +23,20 @@ public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
 
-    public SecurityConfig(JwtFilter jwtFilter) { this.jwtFilter = jwtFilter; }
+    private final ApiKeyFilter apiKeyFilter;
+
+    public SecurityConfig(JwtFilter jwtFilter, ApiKeyFilter apiKeyFilter) {
+        this.jwtFilter = jwtFilter;
+        this.apiKeyFilter = apiKeyFilter;
+    }
+
+    // Solo debe correr dentro de la cadena de seguridad, no también como filtro suelto del contenedor
+    @Bean
+    public org.springframework.boot.web.servlet.FilterRegistrationBean<ApiKeyFilter> apiKeyFilterSinRegistroSuelto(ApiKeyFilter filtro) {
+        var registro = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filtro);
+        registro.setEnabled(false);
+        return registro;
+    }
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -56,6 +69,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/superadmin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/v1/superadmin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/v1/chat/**").permitAll()
+                // La API pública exige la autoridad que solo concede ApiKeyFilter: si el filtro no actúa, se deniega
+                .requestMatchers("/api/public/v1/**").hasAuthority(ApiKeyFilter.AUTORIDAD)
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/sitemap.xml", "/api/v1/public/seo/*").permitAll()
                 // Landing: GET de catálogo y disponibilidad sin auth
                 .requestMatchers(HttpMethod.GET,
@@ -74,7 +89,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/**").authenticated()
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(apiKeyFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

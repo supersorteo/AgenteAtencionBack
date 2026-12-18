@@ -56,6 +56,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/superadmin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/v1/superadmin/**").hasRole("SUPER_ADMIN")
                 .requestMatchers("/api/v1/chat/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/public/sitemap.xml").permitAll()
                 // Landing: GET de catálogo y disponibilidad sin auth
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/servicios/**",

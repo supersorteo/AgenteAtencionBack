@@ -90,6 +90,6 @@ public class PublicApiController {
 
     @GetMapping("/bookings/{id}")
     public BookingResponse reserva(HttpServletRequest req, @PathVariable Long id) {
-        return reservas.obtener(ClienteApi.de(req).getTenantId(), id);
+        return reservas.obtener(ClienteApi.de(req), id);
     }
 }

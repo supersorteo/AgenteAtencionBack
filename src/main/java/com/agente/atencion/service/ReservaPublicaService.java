@@ -80,9 +80,10 @@ public class ReservaPublicaService {
     }
 
     @Transactional(readOnly = true)
-    public BookingResponse obtener(String tenantId, Long id) {
+    public BookingResponse obtener(ApiKey clave, Long id) {
         return turnos.findById(id)
-            .filter(t -> t.getTenantId().equals(tenantId))
+            .filter(t -> t.getTenantId().equals(clave.getTenantId()))
+            .filter(t -> idempotencia.existsByApiKeyIdAndTurnoId(clave.getId(), t.getId()))
             .map(this::aRespuesta)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada."));
     }

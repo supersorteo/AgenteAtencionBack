@@ -183,15 +183,25 @@ class ReservaPublicaServiceTest {
     void consultarUnaReservaDeOtraBarberiaDa404() {
         when(turnos.findById(70L)).thenReturn(Optional.of(turno(70L, "norte")));
 
-        assertThatThrownBy(() -> service.obtener("sur", 70L))
+        assertThatThrownBy(() -> service.obtener(clave, 70L))
+            .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void consultarUnaReservaCreadaPorOtraClaveDeLaMismaBarberiaDa404() {
+        when(turnos.findById(70L)).thenReturn(Optional.of(turno(70L, "sur")));
+        when(idempotencia.existsByApiKeyIdAndTurnoId(5L, 70L)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.obtener(clave, 70L))
             .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     @Test
     void consultarUnaReservaPropiaLaDevuelve() {
         when(turnos.findById(70L)).thenReturn(Optional.of(turno(70L, "sur")));
+        when(idempotencia.existsByApiKeyIdAndTurnoId(5L, 70L)).thenReturn(true);
 
-        assertThat(service.obtener("sur", 70L).barberName()).isEqualTo("Pedro");
+        assertThat(service.obtener(clave, 70L).barberName()).isEqualTo("Pedro");
     }
 
     @Test

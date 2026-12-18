@@ -7,4 +7,6 @@ import java.util.Optional;
 
 public interface IdempotenciaApiRepository extends JpaRepository<IdempotenciaApi, Long> {
     Optional<IdempotenciaApi> findByApiKeyIdAndClave(Long apiKeyId, String clave);
+
+    boolean existsByApiKeyIdAndTurnoId(Long apiKeyId, Long turnoId);
 }

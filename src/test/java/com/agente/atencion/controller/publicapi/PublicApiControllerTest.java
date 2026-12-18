@@ -173,7 +173,7 @@ class PublicApiControllerTest {
     void erroresDeNegocioSeTraducenAProblemSinDetallesInternos() throws Exception {
         when(reservas.reservar(any(), any(), any()))
             .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "El horario ya no está disponible."));
-        when(reservas.obtener("sur", 99L)).thenThrow(new RuntimeException("select * from turnos ... secreto"));
+        when(reservas.obtener(clave, 99L)).thenThrow(new RuntimeException("select * from turnos ... secreto"));
 
         mvc.perform(post("/api/public/v1/bookings").contentType(MediaType.APPLICATION_JSON).content(CUERPO)
                 .header("Idempotency-Key", "reserva-0001").requestAttr(ApiKeyFilter.ATRIBUTO_CLAVE, clave))
@@ -187,7 +187,7 @@ class PublicApiControllerTest {
     @Test
     void consultarReservaUsaLaBarberiaDeLaClave() throws Exception {
         var respuesta = new BookingResponse(70L, "BOOKED", "Corte", LocalDate.of(2027, 1, 15), "10:30", "11:00", 3L, "Pedro", "Juan");
-        when(reservas.obtener("sur", 70L)).thenReturn(respuesta);
+        when(reservas.obtener(clave, 70L)).thenReturn(respuesta);
 
         mvc.perform(get("/api/public/v1/bookings/70").requestAttr(ApiKeyFilter.ATRIBUTO_CLAVE, clave))
             .andExpect(status().isOk())

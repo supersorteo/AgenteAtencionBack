@@ -18,6 +18,7 @@ public class CacheConfig {
     public static final String DISPONIBILIDAD = "disponibilidad";
     public static final String DASHBOARD = "dashboard";
     public static final String SITEMAP = "sitemap";
+    public static final String SEO_PAGINA = "seoPagina";
 
     @Bean
     public CacheManager cacheManager() {
@@ -30,6 +31,7 @@ public class CacheConfig {
         manager.registerCustomCache(DISPONIBILIDAD, construir(20_000, Duration.ofMinutes(2)));
         manager.registerCustomCache(DASHBOARD, construir(10_000, Duration.ofSeconds(15)));
         manager.registerCustomCache(SITEMAP, construir(1, Duration.ofMinutes(10)));
+        manager.registerCustomCache(SEO_PAGINA, construir(5_000, Duration.ofMinutes(10)));
         return manager;
     }
 

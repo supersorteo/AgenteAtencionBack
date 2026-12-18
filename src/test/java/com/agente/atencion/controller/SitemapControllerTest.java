@@ -33,6 +33,8 @@ class SitemapControllerTest {
             .andExpect(status().isOk())
             .andExpect(content().contentTypeCompatibleWith("text/html"))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=300")))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Vary", "User-Agent"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("default-src 'none'")))
             .andExpect(content().string("<html>sur</html>"));
     }
 

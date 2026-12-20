@@ -38,6 +38,8 @@ class ReservaAgenteIntegrationTest {
     @Autowired DisponibilidadService disponibilidad;
     @Autowired TurnoController controller;
     @Autowired TurnoRepository turnos;
+    @Autowired com.agente.atencion.repository.NegocioConfigRepository configs;
+    @Autowired com.agente.atencion.service.TenantClockService relojes;
     @Autowired com.agente.atencion.repository.TenantRepository tenants;
     @Autowired BarberoRepository barberos;
     @Autowired ServicioRepository servicios;
@@ -112,6 +114,31 @@ class ReservaAgenteIntegrationTest {
         servicio.setPrecio(400.0);
         servicio.setDuracionMinutos(45);
         servicios.saveAndFlush(servicio);
+    }
+
+    @Test
+    void laConsultaDeServiciosUsaLaMonedaDelNegocio() {
+        var config = new com.agente.atencion.entity.NegocioConfig();
+        config.setTenantId(TENANT);
+        config.setMoneda("ARS");
+        configs.saveAndFlush(config);
+        com.agente.atencion.service.TenantContext.set(TENANT);
+        try {
+            assertThat(tools.buscarServicios()).contains("$400 ARS").doesNotContain("UYU");
+        } finally {
+            com.agente.atencion.service.TenantContext.clear();
+            configs.deleteById(TENANT);
+        }
+    }
+
+    @Test
+    void laFechaPasadaSeDecideConLaZonaDeCadaNegocio() {
+        org.mockito.Mockito.when(relojes.clockFor("tokio"))
+            .thenReturn(Clock.fixed(Instant.parse("2026-09-22T01:00:00Z"), ZoneId.of("Asia/Tokyo")));
+
+        assertThat(reservas.resolverFecha(TENANT, "2026-09-21")).isEqualTo(java.time.LocalDate.parse("2026-09-21"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> reservas.resolverFecha("tokio", "2026-09-21"))
+            .hasMessageContaining("fechas pasadas");
     }
 
     @Test

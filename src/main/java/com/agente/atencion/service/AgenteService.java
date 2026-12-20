@@ -2,7 +2,10 @@ package com.agente.atencion.service;
 
 import com.agente.atencion.entity.NegocioConfig;
 import com.agente.atencion.entity.Tenant;
+import com.agente.atencion.entity.Barbero;
+import com.agente.atencion.entity.HorarioBarbero;
 import com.agente.atencion.repository.BarberoRepository;
+import com.agente.atencion.repository.HorarioBarberoRepository;
 import com.agente.atencion.repository.ServicioRepository;
 import com.agente.atencion.tools.NegocioTools;
 import org.springframework.http.HttpStatus;
@@ -16,6 +19,13 @@ import org.springframework.ai.chat.memory.InMemoryChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.time.DayOfWeek;
+import java.time.format.TextStyle;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 @Service
 public class AgenteService {
@@ -33,6 +43,7 @@ public class AgenteService {
     @Autowired private TenantConfigService tenantConfigService;
     @Autowired private BarberoRepository barberoRepository;
     @Autowired private ServicioRepository servicioRepository;
+    @Autowired private HorarioBarberoRepository horarioRepository;
     @Autowired private NegocioTools negocioTools;
     @Autowired private ChatGuard chatGuard;
 
@@ -148,39 +159,76 @@ public class AgenteService {
             + "si por favor|si gracias|claro que si|de acuerdo|confirmo|confirmado");
     }
 
-    private String buildDatosNegocio(NegocioConfig cfg, String tenantId) {
+    String buildDatosNegocio(NegocioConfig cfg, String tenantId) {
         StringBuilder sb = new StringBuilder("=== DATOS ACTUALES DEL NEGOCIO ===\n");
-        if (cfg.getNombre()    != null) sb.append("Nombre: ")    .append(cfg.getNombre())    .append("\n");
-        if (cfg.getDireccion() != null) sb.append("Dirección: ") .append(cfg.getDireccion()) .append("\n");
-        if (cfg.getTelefono()  != null) sb.append("Teléfono: ")  .append(cfg.getTelefono())  .append("\n");
-        if (cfg.getEmail()     != null) sb.append("Email: ")     .append(cfg.getEmail())     .append("\n");
-        if (cfg.getHorario1()  != null) sb.append("Horario: ")   .append(cfg.getHorario1())  .append("\n");
-        if (cfg.getHorario2()  != null && !cfg.getHorario2().isBlank()) sb.append("         ").append(cfg.getHorario2()).append("\n");
-        if (cfg.getHorario3()  != null && !cfg.getHorario3().isBlank()) sb.append("         ").append(cfg.getHorario3()).append("\n");
+        dato(sb, "Nombre", cfg.getNombre());
+        dato(sb, "Lema", cfg.getTagline());
+        dato(sb, "Descripción", cfg.getHeroDesc());
+        dato(sb, "Sobre el negocio", cfg.getFooterDesc());
+        dato(sb, "Dirección", cfg.getDireccion());
+        dato(sb, "Teléfono", cfg.getTelefono());
+        dato(sb, "WhatsApp", cfg.getWhatsapp());
+        dato(sb, "Instagram", cfg.getInstagramHandle());
+        dato(sb, "Email", cfg.getEmail());
+        dato(sb, "Horario de atención", cfg.getHorario1());
+        dato(sb, "Horario de atención", cfg.getHorario2());
+        dato(sb, "Horario de atención", cfg.getHorario3());
 
         var barberos = barberoRepository.findByTenantIdAndActivoTrue(tenantId);
         if (!barberos.isEmpty()) {
+            var jornadas = horarioRepository.findByBarberoIdIn(barberos.stream().map(Barbero::getId).toList())
+                .stream().collect(Collectors.groupingBy(HorarioBarbero::getBarberoId));
             sb.append("=== BARBEROS (ÚNICOS REALES, NO INVENTES OTROS) ===\n");
-            barberos.forEach(b -> sb.append("- ").append(b.getNombre()).append("\n"));
+            barberos.forEach(b -> {
+                sb.append("- ").append(b.getNombre());
+                if (tieneTexto(b.getEspecialidad())) sb.append(" (").append(b.getEspecialidad()).append(")");
+                sb.append(". ").append(jornada(jornadas.getOrDefault(b.getId(), List.of()))).append("\n");
+            });
         }
 
         var servicios = servicioRepository.findByTenantIdAndActivoTrue(tenantId);
         if (!servicios.isEmpty()) {
             sb.append("=== SERVICIOS Y PRECIOS (ÚNICOS REALES, NO INVENTES OTROS) ===\n");
             servicios.forEach(s -> {
-                sb.append("- ").append(s.getNombre()).append(": $").append(s.getPrecio().intValue());
+                sb.append("- ").append(s.getNombre()).append(": ").append(FormatoPrecio.formatear(s.getPrecio(), cfg.getMoneda()));
                 if (s.getDuracionMinutos() != null) sb.append(" (").append(s.getDuracionMinutos()).append(" min)");
-                if (s.getDescripcion() != null && !s.getDescripcion().isBlank()) sb.append(" — ").append(s.getDescripcion());
+                if (tieneTexto(s.getDescripcion())) sb.append(" — ").append(s.getDescripcion());
                 sb.append("\n");
             });
         }
 
+        sb.append("=== CÓMO FUNCIONA LA APP ===\n");
+        sb.append("- Los turnos se reservan con el formulario de la página, sin crear una cuenta.\n");
+        sb.append(SuscripcionService.DEMO_SLUG.equals(tenantId)
+            ? "- Esta es una barbería de demostración: no envía correos de confirmación ni recordatorios.\n"
+            : "- Si el cliente deja su correo al reservar, recibe una confirmación y un recordatorio 24 horas antes. No se envían mensajes automáticos por WhatsApp.\n");
+        sb.append("- Desde el chat y desde los correos no se puede cancelar ni cambiar un turno: hay que contactar al negocio con los datos de arriba.\n");
+
         sb.append("=== REGLAS ABSOLUTAS ===\n");
         sb.append("- JAMÁS inventes barberos, servicios ni precios que no estén en las listas de arriba. Son los ÚNICOS que existen.\n");
+        sb.append("- Si te preguntan un dato que no figura acá (por ejemplo un teléfono o WhatsApp), decí que no lo tenés.\n");
+        sb.append("- Los horarios libres para reservar salen SOLO de la herramienta consultarDisponibilidad.\n");
         sb.append("- Si una herramienta devuelve 0 resultados, decís que no hay disponibilidad. No inventes alternativas.\n");
         sb.append("- El nombre del negocio es exactamente: ").append(cfg.getNombre() != null ? cfg.getNombre() : "este negocio").append(". No uses variaciones ni apodos.\n");
         sb.append("- RESERVAS: En cuanto el cliente mencione que quiere reservar, hacer un turno o pedir cita, respondé ÚNICAMENTE: '¡Claro! Para reservar necesitás completar un formulario rápido. ¿Te lo abro ahora?' NUNCA pidas nombre, teléfono, servicio, barbero ni fecha por el chat. Si el cliente confirma con 'si', 'dale', 'claro' o similar, incluí EXACTAMENTE el texto [ABRIR_MODAL_RESERVA] en tu respuesta. Si el cliente dice 'no', 'después' o similar, respondé normalmente y seguí siendo informativo.\n");
         sb.append("===================================");
         return sb.toString();
+    }
+
+    private static boolean tieneTexto(String valor) {
+        return valor != null && !valor.isBlank();
+    }
+
+    private static void dato(StringBuilder sb, String etiqueta, String valor) {
+        if (tieneTexto(valor)) sb.append(etiqueta).append(": ").append(valor.strip()).append("\n");
+    }
+
+    private static String jornada(List<HorarioBarbero> dias) {
+        if (dias.isEmpty()) return "Sin días de atención cargados";
+        return "Atiende: " + dias.stream()
+            .sorted(Comparator.comparing(HorarioBarbero::getDiaSemana))
+            .map(h -> DayOfWeek.of(h.getDiaSemana()).getDisplayName(TextStyle.FULL, Locale.forLanguageTag("es-UY"))
+                + " " + h.getHoraInicio() + "-" + h.getHoraFin())
+            .collect(Collectors.joining(", "));
     }
 }

@@ -7,6 +7,7 @@ import java.util.Optional;
 
 public interface HorarioBarberoRepository extends JpaRepository<HorarioBarbero, Long> {
     List<HorarioBarbero> findByBarberoId(Long barberoId);
+    List<HorarioBarbero> findByBarberoIdIn(java.util.Collection<Long> barberoIds);
     Optional<HorarioBarbero> findByBarberoIdAndDiaSemana(Long barberoId, Integer diaSemana);
     List<HorarioBarbero> findByBarberoIdInAndDiaSemana(java.util.Collection<Long> barberoIds, Integer diaSemana);
     void deleteByBarberoId(Long barberoId);

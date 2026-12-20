@@ -25,15 +25,15 @@ public class ReservaAgenteService {
     private final ServicioRepository servicios;
     private final BarberoRepository barberos;
     private final DisponibilidadService disponibilidad;
-    private final Clock reloj;
+    private final TenantClockService relojes;
 
     public ReservaAgenteService(TurnoRepository turnos, ServicioRepository servicios,
-            BarberoRepository barberos, DisponibilidadService disponibilidad, Clock reloj) {
+            BarberoRepository barberos, DisponibilidadService disponibilidad, TenantClockService relojes) {
         this.turnos = turnos;
         this.servicios = servicios;
         this.barberos = barberos;
         this.disponibilidad = disponibilidad;
-        this.reloj = reloj;
+        this.relojes = relojes;
     }
 
     public record ReservaConfirmada(Turno turno, String barberoNombre) {}
@@ -61,7 +61,8 @@ public class ReservaAgenteService {
         return encontrados.getFirst();
     }
 
-    public LocalDate resolverFecha(String fecha) {
+    public LocalDate resolverFecha(String tenantId, String fecha) {
+        Clock reloj = relojes.clockFor(tenantId);
         try {
             if (fecha == null || !fecha.matches("\\d{4}-\\d{2}-\\d{2}")) throw new DateTimeParseException("Formato", "", 0);
             LocalDate dia = LocalDate.parse(fecha);
@@ -97,7 +98,8 @@ public class ReservaAgenteService {
             throw new IllegalArgumentException("Pedile un teléfono válido, con 8 a 15 dígitos y código de país si corresponde.");
         }
         contacto = (contacto.startsWith("+") ? "+" : "") + digitos;
-        LocalDate dia = resolverFecha(fecha);
+        LocalDate dia = resolverFecha(tenantId, fecha);
+        Clock reloj = relojes.clockFor(tenantId);
         LocalTime inicio;
         try {
             if (!hora.matches("\\d{2}:\\d{2}")) throw new DateTimeParseException("Formato", "", 0);

@@ -5,6 +5,8 @@ import com.agente.atencion.entity.Servicio;
 import com.agente.atencion.repository.BarberoRepository;
 import com.agente.atencion.repository.ServicioRepository;
 import com.agente.atencion.service.DisponibilidadService;
+import com.agente.atencion.service.FormatoPrecio;
+import com.agente.atencion.service.TenantConfigService;
 import com.agente.atencion.service.TenantClockService;
 import com.agente.atencion.service.TenantContext;
 import com.agente.atencion.service.ReservaAgenteService;
@@ -33,6 +35,7 @@ public class NegocioTools {
     @Autowired private ServicioRepository servicioRepository;
     @Autowired private BarberoRepository barberoRepository;
     @Autowired private DisponibilidadService disponibilidadService;
+    @Autowired private TenantConfigService tenantConfigService;
 
     @Tool(description = "Retorna la fecha actual y los próximos 7 días con su nombre de día. Usá esta herramienta cuando el cliente diga 'mañana', 'pasado mañana', 'el lunes', 'esta semana' u otra referencia relativa a la fecha.")
     public String obtenerFechaActual() {
@@ -60,12 +63,14 @@ public class NegocioTools {
             String cat = s.getCategoria() != null && !s.getCategoria().isBlank() ? s.getCategoria() : "Otros";
             porCategoria.computeIfAbsent(cat, k -> new ArrayList<>()).add(s);
         }
+        var config = tenantConfigService.getNegocioConfig(tenantId);
+        String moneda = config != null ? config.getMoneda() : null;
         StringBuilder sb = new StringBuilder("Servicios disponibles:\n");
         for (Map.Entry<String, List<Servicio>> entry : porCategoria.entrySet()) {
             sb.append("\n## ").append(entry.getKey()).append("\n");
             for (Servicio s : entry.getValue()) {
                 sb.append(s.getEmoji()).append(" ").append(s.getNombre())
-                  .append(" — $").append(s.getPrecio().intValue()).append(" UYU")
+                  .append(" — ").append(FormatoPrecio.formatear(s.getPrecio(), moneda))
                   .append(" (").append(s.getDuracionMinutos()).append(" min)");
                 if (s.getDescripcion() != null && !s.getDescripcion().isBlank())
                     sb.append(": ").append(s.getDescripcion());
@@ -95,8 +100,8 @@ public class NegocioTools {
     public String consultarDisponibilidad(String fecha, String servicio,
             @ToolParam(required = false, description = "Nombre del barbero elegido; omitilo para consultar todos, sin asignar automáticamente") String nombreBarbero) {
         try {
-            LocalDate fechaLocal = reservas.resolverFecha(fecha);
             String tenantId = TenantContext.get();
+            LocalDate fechaLocal = reservas.resolverFecha(tenantId, fecha);
             Servicio elegido = reservas.resolverServicio(tenantId, servicio);
             Long barberoId = null;
             if (nombreBarbero != null && !nombreBarbero.isBlank()) {

@@ -63,6 +63,9 @@ public class SuperAdminController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.agente.atencion.service.google.GoogleConexionService googleConexiones;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.agente.atencion.service.TenantClockService tenantClockService;
+
     @Value("${app.demo.reset-token:}")
     private String demoResetToken;
 
@@ -767,7 +770,10 @@ public class SuperAdminController {
         if (body.containsKey("horario1"))       cfg.setHorario1((String) body.get("horario1"));
         if (body.containsKey("horario2"))       cfg.setHorario2((String) body.get("horario2"));
         if (body.containsKey("horario3"))       cfg.setHorario3((String) body.get("horario3"));
-        return ResponseEntity.ok(negocioConfigRepo.save(cfg));
+        com.agente.atencion.entity.NegocioConfig guardada = negocioConfigRepo.save(cfg);
+        tenantClockService.invalidate(DEMO_SLUG);
+        tenantConfigService.evictNegocioConfig(DEMO_SLUG);
+        return ResponseEntity.ok(guardada);
     }
 
     private String generarCodigoPorTipo(TipoCodigo tipo) {

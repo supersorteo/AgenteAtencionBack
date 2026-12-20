@@ -90,12 +90,13 @@ public class AuthController {
         if (!"SUPER_ADMIN".equals(u.getRol()) && !"system".equals(u.getTenantId())) {
             var estado = tenantRepo.findById(u.getTenantId())
                 .map(SuscripcionService::estado).orElse(SuscripcionService.EstadoAcceso.DESACTIVADO);
-            if (estado == SuscripcionService.EstadoAcceso.VENCIDO) {
+            // El dueño vencido entra en solo lectura (JwtFilter) para poder renovar
+            if (estado == SuscripcionService.EstadoAcceso.VENCIDO && !"ADMIN".equals(u.getRol())) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "La suscripción de tu barbería venció. Renová tu plan para continuar.",
+                    .body(Map.of("error", "La suscripción de tu barbería venció. El dueño tiene que renovar el plan.",
                                  "code", "SUBSCRIPTION_EXPIRED"));
             }
-            if (estado != SuscripcionService.EstadoAcceso.ACTIVO) {
+            if (estado == SuscripcionService.EstadoAcceso.DESACTIVADO) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Tu barbería está desactivada",
                                  "code", "TENANT_INACTIVE"));

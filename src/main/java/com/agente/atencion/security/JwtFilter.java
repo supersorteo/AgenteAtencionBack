@@ -110,7 +110,10 @@ public class JwtFilter extends OncePerRequestFilter {
     private boolean esRutaDeRenovacion(HttpServletRequest req) {
         String uri = org.springframework.web.util.UrlPathHelper.defaultInstance
             .getPathWithinApplication(req);
-        return "/api/registro/renovar".equals(uri);
+        return "/api/registro/renovar".equals(uri)
+            || "/api/auth/login".equals(uri)
+            || uri.startsWith("/api/pagos/mercadopago/")
+            || uri.startsWith("/api/pagos/paypal/");
     }
 
     private static final java.util.Set<String> RECURSOS_PUBLICOS = java.util.Set.of(

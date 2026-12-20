@@ -141,6 +141,33 @@ class JwtFilterTest {
         assertTrue(!r.continuo());
     }
 
+    private int estadoDeUnPostVencido(String ruta) throws Exception {
+        when(tenants.getTenant(TENANT)).thenReturn(tenant(true, LocalDate.now().minusDays(30)));
+        org.mockito.Mockito.lenient().when(authCache.usuario("ana"))
+            .thenReturn(Optional.of(new AuthCacheService.UsuarioAuth(true, null)));
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", ruta);
+        req.addHeader("Authorization", "Bearer " + tokenAdmin());
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        filtro.doFilter(req, res, new MockFilterChain());
+        return res.getStatus();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+        "/api/registro/renovar", "/api/auth/login", "/api/pagos/mercadopago/orden", "/api/pagos/paypal/orden",
+        "/api/pagos/paypal/orden/abc/capturar"})
+    void vencidoPuedePagarYRenovar(String ruta) throws Exception {
+        assertEquals(200, estadoDeUnPostVencido(ruta));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+        "/api/v1/turnos/barberia-x", "/api/v1/servicios/barberia-x", "/api/v1/barberos/barberia-x",
+        "/api/auth/cambiar-password"})
+    void vencidoNoPuedeModificarNada(String ruta) throws Exception {
+        assertEquals(403, estadoDeUnPostVencido(ruta));
+    }
+
     @Test
     void usuarioInexistenteSeRechazaConUnauthorized() throws Exception {
         when(tenants.getTenant(TENANT)).thenReturn(tenant(true, null));

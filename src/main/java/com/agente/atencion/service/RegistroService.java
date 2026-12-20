@@ -15,6 +15,8 @@ import com.agente.atencion.repository.UsuarioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -36,17 +38,20 @@ public class RegistroService {
     private final PasswordEncoder encoder;
     private final CodigoInvitacionRepository codigoRepo;
     private final CategoriaServicioRepository categoriaRepo;
+    private final TenantConfigService tenantConfigService;
 
     public RegistroService(TenantRepository tenantRepo, NegocioConfigRepository configRepo,
                            UsuarioRepository usuarioRepo, PasswordEncoder encoder,
                            CodigoInvitacionRepository codigoRepo,
-                           CategoriaServicioRepository categoriaRepo) {
+                           CategoriaServicioRepository categoriaRepo,
+                           TenantConfigService tenantConfigService) {
         this.tenantRepo = tenantRepo;
         this.configRepo = configRepo;
         this.usuarioRepo = usuarioRepo;
         this.encoder = encoder;
         this.codigoRepo = codigoRepo;
         this.categoriaRepo = categoriaRepo;
+        this.tenantConfigService = tenantConfigService;
     }
 
     @Transactional
@@ -232,6 +237,21 @@ public class RegistroService {
         ci.setUsadoAt(LocalDateTime.now());
         ci.setUsadoPorUsername(slug);
         codigoRepo.save(ci);
+        olvidarNegocioTrasGuardar(slug);
+    }
+
+    // Antes del commit otra petición podría volver a guardar en caché el negocio todavía vencido
+    private void olvidarNegocioTrasGuardar(String slug) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            tenantConfigService.evictTenant(slug);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                tenantConfigService.evictTenant(slug);
+            }
+        });
     }
 
     private String generarCodigoTrialUnico() {

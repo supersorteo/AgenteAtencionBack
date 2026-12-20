@@ -35,7 +35,40 @@ class RegistroServiceTest {
     @Mock PasswordEncoder encoder;
     @Mock CodigoInvitacionRepository codigoRepo;
     @Mock com.agente.atencion.repository.CategoriaServicioRepository categoriaRepo;
+    @Mock TenantConfigService tenantConfigService;
     @InjectMocks RegistroService sut;
+
+    @Test
+    void renovarConCodigoActivaAlInstante() {
+        codigoDeRenovacion("mi-barberia", false);
+        Tenant negocio = new Tenant();
+        negocio.setId("mi-barberia");
+        negocio.setActivo(true);
+        when(tenantRepo.findById("mi-barberia")).thenReturn(Optional.of(negocio));
+
+        sut.renovar("mi-barberia", "emp-abc123456789");
+
+        assertThat(negocio.getFechaVencimientoSuscripcion()).isAfter(java.time.LocalDate.now().plusDays(29));
+        verify(tenantConfigService).evictTenant("mi-barberia");
+    }
+
+    @Test
+    void renovarRechazaCodigosUsadosAjenosOInexistentes() {
+        codigoDeRenovacion("mi-barberia", true);
+        assertThatThrownBy(() -> sut.renovar("mi-barberia", "EMP-ABC123456789")).hasMessageContaining("utilizado");
+        assertThatThrownBy(() -> sut.renovar("otra", "EMP-ABC123456789")).hasMessageContaining("inválido");
+        assertThatThrownBy(() -> sut.renovar("mi-barberia", "EMP-NOEXISTE")).hasMessageContaining("inválido");
+        verify(tenantConfigService, never()).evictTenant(anyString());
+    }
+
+    private void codigoDeRenovacion(String slug, boolean usado) {
+        CodigoInvitacion codigo = new CodigoInvitacion();
+        codigo.setCodigo("EMP-ABC123456789");
+        codigo.setTenantId(slug);
+        codigo.setUsado(usado);
+        codigo.setTipo(com.agente.atencion.entity.TipoCodigo.PLAN_EMPRENDEDOR);
+        when(codigoRepo.findWithLockByCodigo("EMP-ABC123456789")).thenReturn(Optional.of(codigo));
+    }
 
     @BeforeEach
     void setUp() {

@@ -1,5 +1,7 @@
 package com.agente.atencion.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.FilterChain;
@@ -18,6 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 @Order(1)
 public class RateLimitFilter extends OncePerRequestFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
 
     // Strict: login y registro — 5 intentos/min para mitigar brute force
     private final Map<String, Bucket> strictBuckets = new ConcurrentHashMap<>();
@@ -56,6 +60,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 if (strictBuckets.size() > CLEANUP_THRESHOLD)
                     strictBuckets.entrySet().removeIf(e -> e.getValue().getAvailableTokens() == 5);
                 if (!strictBuckets.computeIfAbsent(ip, k -> newStrictBucket()).tryConsume(1)) {
+                    log.warn("[RateLimit] bloqueado ip={} ruta={}", ip, path);
                     res.setStatus(429);
                     res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write("{\"error\":\"Demasiados intentos. Esperá un minuto.\"}");
@@ -65,6 +70,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 if (normalBuckets.size() > CLEANUP_THRESHOLD)
                     normalBuckets.entrySet().removeIf(e -> e.getValue().getAvailableTokens() == 20);
                 if (!normalBuckets.computeIfAbsent(ip, k -> newNormalBucket()).tryConsume(1)) {
+                    log.warn("[RateLimit] bloqueado ip={} ruta={}", ip, path);
                     res.setStatus(429);
                     res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write("{\"error\":\"Demasiadas solicitudes. Intentá en un minuto.\"}");

@@ -57,7 +57,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                     strictBuckets.entrySet().removeIf(e -> e.getValue().getAvailableTokens() == 5);
                 if (!strictBuckets.computeIfAbsent(ip, k -> newStrictBucket()).tryConsume(1)) {
                     res.setStatus(429);
-                    res.setContentType("application/json");
+                    res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write("{\"error\":\"Demasiados intentos. Esperá un minuto.\"}");
                     return;
                 }
@@ -66,7 +66,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                     normalBuckets.entrySet().removeIf(e -> e.getValue().getAvailableTokens() == 20);
                 if (!normalBuckets.computeIfAbsent(ip, k -> newNormalBucket()).tryConsume(1)) {
                     res.setStatus(429);
-                    res.setContentType("application/json");
+                    res.setContentType("application/json;charset=UTF-8");
                     res.getWriter().write("{\"error\":\"Demasiadas solicitudes. Intentá en un minuto.\"}");
                     return;
                 }

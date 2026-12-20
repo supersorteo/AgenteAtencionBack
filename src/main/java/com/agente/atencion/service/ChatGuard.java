@@ -46,6 +46,8 @@ public class ChatGuard {
     private final boolean habilitado;
     private final int maxMensajesDia;
     private final int maxPorCliente;
+    private final int maxMensajesDiaDemo;
+    private final int maxPorClienteDemo;
     private final int fallosParaAbrir;
     private final long pausaCircuitoMs;
     private final LongSupplier reloj;
@@ -64,12 +66,22 @@ public class ChatGuard {
                      @Value("${chat.max-mensajes-dia-por-cliente:60}") int maxPorCliente,
                      @Value("${chat.fallos-para-abrir:5}") int fallosParaAbrir,
                      @Value("${chat.pausa-circuito-segundos:30}") int pausaSegundos,
-                     @Value("${chat.timeout-segundos:35}") int timeoutSegundos) {
-        this(habilitado, maxConcurrentes, maxMensajesDia, maxPorCliente, fallosParaAbrir, pausaSegundos, timeoutSegundos * 1000L, System::currentTimeMillis);
+                     @Value("${chat.timeout-segundos:35}") int timeoutSegundos,
+                     @Value("${chat.demo.max-mensajes-dia:100}") int maxMensajesDiaDemo,
+                     @Value("${chat.demo.max-mensajes-dia-por-cliente:10}") int maxPorClienteDemo) {
+        this(habilitado, maxConcurrentes, maxMensajesDia, maxPorCliente, fallosParaAbrir, pausaSegundos, timeoutSegundos * 1000L,
+            System::currentTimeMillis, maxMensajesDiaDemo, maxPorClienteDemo);
     }
 
     ChatGuard(boolean habilitado, int maxConcurrentes, int maxMensajesDia, int maxPorCliente, int fallosParaAbrir,
               int pausaSegundos, long timeoutMs, LongSupplier reloj) {
+        this(habilitado, maxConcurrentes, maxMensajesDia, maxPorCliente, fallosParaAbrir, pausaSegundos, timeoutMs, reloj, 100, 10);
+    }
+
+    ChatGuard(boolean habilitado, int maxConcurrentes, int maxMensajesDia, int maxPorCliente, int fallosParaAbrir,
+              int pausaSegundos, long timeoutMs, LongSupplier reloj, int maxMensajesDiaDemo, int maxPorClienteDemo) {
+        this.maxMensajesDiaDemo = maxMensajesDiaDemo;
+        this.maxPorClienteDemo = maxPorClienteDemo;
         this.timeoutMs = timeoutMs;
         this.habilitado = habilitado;
         this.maxMensajesDia = maxMensajesDia;
@@ -88,14 +100,19 @@ public class ChatGuard {
             throw new Rechazo(HttpStatus.SERVICE_UNAVAILABLE, "El asistente no está disponible en este momento. Intentá de nuevo en un rato.");
         }
         String dia = LocalDate.now(ZoneOffset.UTC).toString();
+        boolean demo = SuscripcionService.DEMO_SLUG.equals(tenantId);
         AtomicInteger delCliente = mensajesPorDia.get(tenantId + "_" + dia + "_c_" + cliente, k -> new AtomicInteger());
-        if (delCliente.incrementAndGet() > maxPorCliente) {
-            throw new Rechazo(HttpStatus.TOO_MANY_REQUESTS, "Llegaste al límite de consultas de hoy. Escribinos por WhatsApp o probá mañana.");
+        if (delCliente.incrementAndGet() > (demo ? maxPorClienteDemo : maxPorCliente)) {
+            throw new Rechazo(HttpStatus.TOO_MANY_REQUESTS, demo
+                ? "Llegaste al límite de prueba del asistente. Registrá tu negocio en Corteo para tener el tuyo."
+                : "Llegaste al límite de consultas de hoy. Escribinos por WhatsApp o probá mañana.");
         }
         AtomicInteger delNegocio = mensajesPorDia.get(tenantId + "_" + dia, k -> new AtomicInteger());
-        if (delNegocio.incrementAndGet() > maxMensajesDia) {
+        if (delNegocio.incrementAndGet() > (demo ? maxMensajesDiaDemo : maxMensajesDia)) {
             delCliente.decrementAndGet();
-            throw new Rechazo(HttpStatus.TOO_MANY_REQUESTS, "El asistente llegó al límite de consultas de hoy. Escribinos por WhatsApp o probá mañana.");
+            throw new Rechazo(HttpStatus.TOO_MANY_REQUESTS, demo
+                ? "El asistente de prueba llegó al límite de hoy. Probalo mañana o registrá tu negocio en Corteo."
+                : "El asistente llegó al límite de consultas de hoy. Escribinos por WhatsApp o probá mañana.");
         }
         if (!concurrentes.tryAcquire()) {
             delCliente.decrementAndGet();

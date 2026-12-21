@@ -93,10 +93,12 @@ public class JwtFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(auth);
             }
         }
-        if (SecurityContextHolder.getContext().getAuthentication() == null && catalogoPublicoDeNegocioInactivo(req)) {
+        String bloqueo = SecurityContextHolder.getContext().getAuthentication() == null
+            ? motivoDeCatalogoCerrado(req) : null;
+        if (bloqueo != null) {
             res.setStatus(HttpServletResponse.SC_FORBIDDEN);
             res.setContentType("application/json");
-            res.getWriter().write("{\"error\":\"Barbería no disponible\",\"code\":\"TENANT_INACTIVE\"}");
+            res.getWriter().write("{\"error\":\"Barbería no disponible\",\"code\":\"" + bloqueo + "\"}");
             return;
         }
         chain.doFilter(req, res);
@@ -120,15 +122,21 @@ public class JwtFilter extends OncePerRequestFilter {
         "servicios", "barberos", "galeria", "disponibilidad", "config", "categorias");
 
     // GET anónimo de /api/v1/<recurso>/<tenantId>: un negocio desactivado o vencido no expone su catálogo
-    private boolean catalogoPublicoDeNegocioInactivo(HttpServletRequest req) {
-        if (!"GET".equals(req.getMethod())) return false;
+    // Vencido y desactivado se distinguen: al dueño vencido el login debe dejarlo entrar a renovar
+    private String motivoDeCatalogoCerrado(HttpServletRequest req) {
+        if (!"GET".equals(req.getMethod())) return null;
         // Misma ruta decodificada y normalizada que usa Spring MVC: con la URI cruda, "/servicios/%74%31" esquivaría el chequeo
         String[] partes = org.springframework.web.util.UrlPathHelper.defaultInstance.getPathWithinApplication(req).split("/");
         // ["", "api", "v1", recurso, tenantId, ...]
         if (partes.length < 5 || !"api".equals(partes[1]) || !"v1".equals(partes[2]) || !RECURSOS_PUBLICOS.contains(partes[3])) {
-            return false;
+            return null;
         }
         var tenant = tenantConfigService.getTenant(partes[4]);
-        return tenant != null && SuscripcionService.estado(tenant) != SuscripcionService.EstadoAcceso.ACTIVO;
+        if (tenant == null) return null;
+        return switch (SuscripcionService.estado(tenant)) {
+            case ACTIVO -> null;
+            case VENCIDO -> "SUBSCRIPTION_EXPIRED";
+            case DESACTIVADO -> "TENANT_INACTIVE";
+        };
     }
 }

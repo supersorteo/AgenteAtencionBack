@@ -59,8 +59,28 @@ class JwtFilterPublicoTest {
         MockHttpServletResponse res = pedir("GET", "/api/v1/servicios/t1", cadena);
 
         assertEquals(403, res.getStatus());
-        assertTrue(res.getContentAsString().contains("TENANT_INACTIVE"));
+        assertTrue(res.getContentAsString().contains("SUBSCRIPTION_EXPIRED"));
         assertNull(cadena.getRequest());
+    }
+
+    @Test
+    void laConfigDeUnNegocioVencidoAvisaQueVencioParaQueElLoginDejeEntrarAlDueno() throws Exception {
+        when(tenants.getTenant("t1")).thenReturn(tenant(true, LocalDate.now().minusDays(30)));
+
+        MockHttpServletResponse res = pedir("GET", "/api/v1/config/t1", new MockFilterChain());
+
+        assertEquals(403, res.getStatus());
+        assertTrue(res.getContentAsString().contains("SUBSCRIPTION_EXPIRED"));
+    }
+
+    @Test
+    void laConfigDeUnNegocioDesactivadoSigueComoInactivo() throws Exception {
+        when(tenants.getTenant("t1")).thenReturn(tenant(false, LocalDate.now().minusDays(30)));
+
+        MockHttpServletResponse res = pedir("GET", "/api/v1/config/t1", new MockFilterChain());
+
+        assertEquals(403, res.getStatus());
+        assertTrue(res.getContentAsString().contains("TENANT_INACTIVE"));
     }
 
     @Test

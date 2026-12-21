@@ -102,6 +102,8 @@ public class PagoService {
             && pago.getMonto().compareTo(montoPagado) == 0
             && pago.getMoneda().equalsIgnoreCase(monedaPagada);
         if (!coincide) {
+            log.error("Pago con monto o moneda distintos a la orden {}: esperado {} {}, recibido {} {} (revisar a mano)",
+                referencia, pago.getMonto(), pago.getMoneda(), montoPagado, monedaPagada);
             pago.setEstado(EstadoPago.MONTO_INVALIDO);
             return pagoRepo.save(pago);
         }

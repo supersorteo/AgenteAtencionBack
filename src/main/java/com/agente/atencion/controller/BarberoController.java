@@ -212,7 +212,7 @@ public class BarberoController {
         if (DEMO_SLUG.equals(tenantId)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         if (barberoRepository.findById(id).filter(b -> b.getTenantId().equals(tenantId)).isEmpty())
             return ResponseEntity.notFound().build();
-        HorarioBarbero guardado = barberoService.guardarHorarioDia(id, horario);
+        HorarioBarbero guardado = barberoService.guardarHorarioDia(tenantId, id, horario);
         disponibilidadCache.evictTenant(tenantId);
         return ResponseEntity.ok(guardado);
     }

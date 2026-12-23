@@ -1,21 +1,26 @@
 package com.agente.atencion.controller;
 
+import com.agente.atencion.entity.HorarioNegocio;
 import com.agente.atencion.entity.NegocioConfig;
 import com.agente.atencion.entity.TipoCodigo;
+import com.agente.atencion.repository.HorarioNegocioRepository;
 import com.agente.atencion.repository.NegocioConfigRepository;
 import com.agente.atencion.repository.TenantRepository;
 import com.agente.atencion.security.UsuarioAutenticado;
 import com.agente.atencion.service.SuscripcionService;
 import com.agente.atencion.service.TenantClockService;
 import com.agente.atencion.service.TenantConfigService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -26,6 +31,7 @@ public class NegocioConfigController {
     @Autowired private TenantRepository tenantRepo;
     @Autowired private TenantClockService tenantClockService;
     @Autowired private TenantConfigService tenantConfigService;
+    @Autowired private HorarioNegocioRepository horarioNegocioRepo;
 
     @GetMapping("/{tenantId}")
     public ResponseEntity<?> get(@PathVariable String tenantId, Authentication auth) {
@@ -107,5 +113,30 @@ public class NegocioConfigController {
         tenantClockService.invalidate(tenantId);
         tenantConfigService.evictNegocioConfig(tenantId);
         return ResponseEntity.ok(saved);
+    }
+
+    @GetMapping("/{tenantId}/horario-negocio")
+    public ResponseEntity<List<HorarioNegocio>> getHorarioNegocio(@PathVariable String tenantId) {
+        return ResponseEntity.ok(horarioNegocioRepo.findByTenantId(tenantId));
+    }
+
+    @PutMapping("/{tenantId}/horario-negocio")
+    @Transactional
+    public ResponseEntity<List<HorarioNegocio>> setHorarioNegocio(
+            @PathVariable String tenantId,
+            @RequestBody List<@Valid HorarioNegocio> dias,
+            Authentication auth) {
+        boolean esSuperAdmin = auth != null
+            && auth.getPrincipal() instanceof UsuarioAutenticado u
+            && "SUPERADMIN".equals(u.rol());
+        boolean esAdmin = auth != null
+            && auth.getPrincipal() instanceof UsuarioAutenticado u2
+            && tenantId.equals(u2.tenantId())
+            && "ADMIN".equals(u2.rol());
+        if (!esAdmin && !esSuperAdmin)
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        horarioNegocioRepo.deleteByTenantId(tenantId);
+        dias.forEach(d -> { d.setId(null); d.setTenantId(tenantId); });
+        return ResponseEntity.ok(horarioNegocioRepo.saveAll(dias));
     }
 }

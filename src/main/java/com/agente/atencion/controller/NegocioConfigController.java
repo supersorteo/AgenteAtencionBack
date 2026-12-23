@@ -135,6 +135,9 @@ public class NegocioConfigController {
             && "ADMIN".equals(u2.rol());
         if (!esAdmin && !esSuperAdmin)
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        // ADMINs regulares no pueden escribir sobre el tenant demo
+        if (esAdmin && !esSuperAdmin && SuscripcionService.DEMO_SLUG.equals(tenantId))
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         horarioNegocioRepo.deleteByTenantId(tenantId);
         dias.forEach(d -> { d.setId(null); d.setTenantId(tenantId); });
         return ResponseEntity.ok(horarioNegocioRepo.saveAll(dias));

@@ -128,7 +128,7 @@ public class NegocioConfigController {
             Authentication auth) {
         boolean esSuperAdmin = auth != null
             && auth.getPrincipal() instanceof UsuarioAutenticado u
-            && "SUPERADMIN".equals(u.rol());
+            && "SUPER_ADMIN".equals(u.rol());
         boolean esAdmin = auth != null
             && auth.getPrincipal() instanceof UsuarioAutenticado u2
             && tenantId.equals(u2.tenantId())

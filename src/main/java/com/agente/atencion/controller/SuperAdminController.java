@@ -5,6 +5,7 @@ import com.agente.atencion.dto.TenantResumen;
 import com.agente.atencion.entity.Barbero;
 import com.agente.atencion.entity.CodigoInvitacion;
 import com.agente.atencion.entity.HorarioBarbero;
+import com.agente.atencion.entity.HorarioNegocio;
 import com.agente.atencion.entity.PlanPrecio;
 import com.agente.atencion.entity.Tenant;
 import com.agente.atencion.entity.TipoCodigo;
@@ -75,6 +76,7 @@ public class SuperAdminController {
     private final PlanPrecioRepository planPrecioRepo;
     private final BarberoRepository barberoRepo;
     private final HorarioBarberoRepository horarioRepo;
+    private final HorarioNegocioRepository horarioNegocioRepo;
     private final BloqueoHorarioRepository bloqueoRepo;
     private final TurnoRepository turnoRepo;
     private final ServicioRepository servicioRepo;
@@ -91,7 +93,8 @@ public class SuperAdminController {
     public SuperAdminController(TenantRepository tenantRepo, UsuarioRepository usuarioRepo,
                                 CodigoInvitacionRepository codigoRepo, PlanPrecioRepository planPrecioRepo,
                                 BarberoRepository barberoRepo,
-                                HorarioBarberoRepository horarioRepo, BloqueoHorarioRepository bloqueoRepo,
+                                HorarioBarberoRepository horarioRepo, HorarioNegocioRepository horarioNegocioRepo,
+                                BloqueoHorarioRepository bloqueoRepo,
                                 TurnoRepository turnoRepo, ServicioRepository servicioRepo,
                                 CategoriaServicioRepository categoriaServicioRepo,
                                 GaleriaRepository galeriaRepo, NegocioConfigRepository negocioConfigRepo,
@@ -108,6 +111,7 @@ public class SuperAdminController {
         this.planPrecioRepo = planPrecioRepo;
         this.barberoRepo = barberoRepo;
         this.horarioRepo = horarioRepo;
+        this.horarioNegocioRepo = horarioNegocioRepo;
         this.bloqueoRepo = bloqueoRepo;
         this.turnoRepo = turnoRepo;
         this.servicioRepo = servicioRepo;
@@ -411,9 +415,15 @@ public class SuperAdminController {
         }
         b.setActivo(true);
         barberoRepo.save(b);
-        // Horario estándar demo: Mar–Sab 9–20, Dom 10–15
-        for (int dia : new int[]{2, 3, 4, 5, 6}) horarioRepo.save(h(b.getId(), dia, "09:00", "20:00"));
-        horarioRepo.save(h(b.getId(), 7, "10:00", "15:00"));
+        // Horario inicial desde configuración del negocio demo
+        List<HorarioNegocio> negHorarios = horarioNegocioRepo.findByTenantId(DEMO_SLUG);
+        if (negHorarios.isEmpty()) {
+            for (int dia : new int[]{1, 2, 3, 4, 5, 6}) horarioRepo.save(h(b.getId(), dia, "09:00", "18:00"));
+        } else {
+            for (HorarioNegocio hn : negHorarios) {
+                horarioRepo.save(h(b.getId(), hn.getDiaSemana(), hn.getHoraInicio(), hn.getHoraFin()));
+            }
+        }
         // Crear usuario vinculado al barbero demo
         String username = "barbero" + b.getId();
         Usuario u = new Usuario();
